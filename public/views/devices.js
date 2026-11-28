@@ -3,18 +3,18 @@ import { deviceFlags } from './common.js';
 
 export function deviceList(devices, { emptyText = 'No devices yet.' } = {}) {
   if (!devices.length) return `<div class="empty">${ic('device', 'xl')}<p>${esc(emptyText)}</p></div>`;
-  return devices.map((d) => `<div class="row">
-      <div class="app-icon">${ic('device')}</div>
+  return devices.map((d) => {
+    const state = d.online ? (d.locked ? 'locked now' : 'online now') : `offline · last seen ${esc(timeAgo(d.lastSeen))}`;
+    return `<div class="row device-row">
+      <span class="dot ${d.online ? 'on' : ''}"></span>
       <div class="grow">
-        <div class="hstack"><span class="title">${esc(d.name)}</span>
-          ${d.online ? '<span class="pill ok"><span class="dot on"></span> Online</span>' : `<span class="pill">${ic('wifi-off', 'sm')} Offline · ${esc(timeAgo(d.lastSeen))}</span>`}
-          ${d.online && d.locked ? `<span class="pill bad">${ic('lock', 'sm')} Locked</span>` : ''}
-          ${deviceFlags(d)}</div>
-        <div class="sub">Windows PC${d.version ? ` · Sundial ${esc(d.version)}` : ''}${d.online ? '' : ' · Limits still apply while offline'}</div>
+        <div class="hstack"><span class="title">${esc(d.name)}</span>${deviceFlags(d)}</div>
+        <div class="sub">Windows · ${state}${d.version ? ` · Sundial ${esc(d.version)}` : ''}${d.online ? '' : ' · limits still apply while offline'}</div>
       </div>
-      <button class="btn subtle icon" data-dev-action="rename" data-id="${d.id}" data-name="${esc(d.name)}" title="Rename">${ic('edit', 'sm')}</button>
-      <button class="btn subtle icon" data-dev-action="remove" data-id="${d.id}" data-name="${esc(d.name)}" title="Remove">${ic('trash', 'sm')}</button>
-    </div>`).join('');
+      <button class="link-btn" data-dev-action="rename" data-id="${d.id}" data-name="${esc(d.name)}">Rename</button>
+      <button class="link-btn quiet" data-dev-action="remove" data-id="${d.id}" data-name="${esc(d.name)}">Remove</button>
+    </div>`;
+  }).join('');
 }
 
 document.addEventListener('click', (e) => {
@@ -91,10 +91,10 @@ export async function renderDevices(main) {
       <p class="muted" style="margin-top:4px">Windows PCs with Sundial. Each one is paired to a child.</p></div></div>
     ${family.length ? family.map((c) => `<div class="card">
       <div class="card-head">${avatar(c, 'sm')}<h3 class="grow">${esc(c.name)}</h3>
-        <button class="btn" data-pair="${c.id}">${ic('plus', 'sm')} Add a device</button></div>
+        <button class="btn" data-pair="${c.id}">Add a device</button></div>
       ${deviceList(c.devices, { emptyText: `No devices for ${c.name} yet.` })}
     </div>`).join('') : `<div class="card"><div class="empty">${ic('family', 'xl')}<p>Add a child first, then pair their PC.</p>
-      <a class="btn primary" href="#/">Go to Family</a></div></div>`}`;
+      <a class="btn primary" href="#/">Go to Home</a></div></div>`}`;
   main.querySelectorAll('[data-pair]').forEach((b) => b.addEventListener('click', () => {
     pairDialog(family.find((c) => c.id === b.dataset.pair)).catch((err) => toast(err.message, { error: true }));
   }));

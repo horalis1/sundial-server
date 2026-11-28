@@ -3,7 +3,7 @@ import { api, state } from '../app.js';
 export function renderAuth(root, mode) {
   const signup = mode === 'signup';
   root.innerHTML = `<div class="auth">
-    <div class="card">
+    <div class="auth-box">
       <img class="logo" src="/logo/sundial-128.png" alt="">
       <h1>${signup ? 'Create your family account' : 'Sign in to Sundial'}</h1>
       <p class="muted" style="margin-top:8px">${signup
