@@ -93,8 +93,13 @@ export function timeLeft(child) {
   return { big: formatDuration(left), small, fraction: Math.min(1, used / Math.max(1, s.limitMin)) };
 }
 
+export function platformName(d) {
+  return d.flags?.platform === 'linux' ? 'Linux' : 'Windows';
+}
+
 export function deviceFlags(d) {
   const out = [];
+  if (d.flags?.wayland) out.push(`<span class="pill warn" title="App time limits need an X11 session. At the sign-in screen, choose the session ending in 'on Xorg' or 'X11'. Screen time limits and blocked apps still work.">${ic('warning', 'sm')} App limits need X11</span>`);
   if (d.flags?.clockSkewMin) out.push(`<span class="pill warn" title="The PC's clock is ${Math.abs(d.flags.clockSkewMin)} minutes ${d.flags.clockSkewMin > 0 ? 'ahead' : 'behind'}">${ic('clock', 'sm')} Clock is off</span>`);
   if (d.flags?.clockChangedAt) out.push(`<span class="pill warn" title="Someone changed the PC's clock">${ic('warning', 'sm')} Clock changed</span>`);
   if (d.flags?.timeZone) out.push(`<span class="pill warn" title="The PC is set to ${esc(d.flags.timeZone)}">${ic('warning', 'sm')} Different time zone</span>`);

@@ -73,6 +73,8 @@ export function deviceRoutes(router) {
     const flags = {};
     if (Number.isFinite(b.now) && Math.abs(b.now - serverNow) > 5 * 60000) flags.clockSkewMin = Math.round((b.now - serverNow) / 60000);
     if (b.flags?.clockJump) flags.clockChangedAt = serverNow;
+    if (b.platform === 'linux' || b.platform === 'win32') flags.platform = b.platform;
+    if (b.platform === 'linux' && b.session === 'wayland') flags.wayland = true;
     if (typeof b.tz === 'string' && !sameOffset(b.tz, bundle.child.timezone)) flags.timeZone = b.tz.slice(0, 64);
     const prevFlags = getPresence(d.id)?.flags || {};
     if (prevFlags.clockChangedAt && serverNow - prevFlags.clockChangedAt < 86400000 && !flags.clockChangedAt) flags.clockChangedAt = prevFlags.clockChangedAt;

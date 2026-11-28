@@ -335,7 +335,7 @@ function renderChildDevices(section, child) {
     <div class="card-head"><div class="grow"><h3>${esc(child.name)}'s devices</h3>
       <p class="muted small">Screen time limits apply to every device listed here.</p></div>
       <button class="btn primary" id="pair">Add a device</button></div>
-    ${deviceList(child.devices, { emptyText: `Pair ${child.name}'s Windows PC to start using screen time limits.` })}
+    ${deviceList(child.devices, { emptyText: `Pair ${child.name}'s Windows or Linux computer to start using screen time limits.` })}
   </div>`;
   section.querySelector('#pair').addEventListener('click', () => pairDialog(child).catch((err) => toast(err.message, { error: true })));
 }

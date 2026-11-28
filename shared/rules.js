@@ -11,6 +11,11 @@ export const SYSTEM_APPS = new Set([
   'logonui.exe', 'dwm.exe', 'csrss.exe', 'winlogon.exe', 'sihost.exe', 'ctfmon.exe', 'taskmgr.exe',
   'consent.exe', 'sundial.exe', 'electron.exe', 'shellhost.exe', 'widgets.exe', 'credentialuibroker.exe',
   'wpcmon.exe', 'openwith.exe', 'pickerhost.exe', 'rundll32.exe',
+  'sundial', 'electron', 'xorg', 'xwayland', 'gnome-shell', 'nautilus', 'plasmashell', 'kwin_x11', 'kwin_wayland',
+  'ksmserver', 'krunner', 'dolphin', 'xfdesktop', 'xfce4-panel', 'xfwm4', 'thunar', 'cinnamon', 'nemo', 'nemo-desktop',
+  'muffin', 'mate-panel', 'marco', 'caja', 'lxqt-panel', 'pcmanfm-qt', 'pcmanfm', 'openbox', 'i3', 'i3bar', 'polybar',
+  'light-locker', 'xfce4-screensaver', 'gnome-screensaver', 'cinnamon-screensaver', 'mate-screensaver', 'xscreensaver',
+  'lightdm', 'gdm', 'sddm', 'gnome-control-center', 'systemsettings', 'xfce4-settings-manager',
 ]);
 
 export function isSystemApp(key) {

@@ -1,5 +1,5 @@
 import { api, avatar, dialog, esc, ic, toast, loadFamily, rerender, timeAgo, currentToken, isCurrent } from '../app.js';
-import { deviceFlags } from './common.js';
+import { deviceFlags, platformName } from './common.js';
 
 export function deviceList(devices, { emptyText = 'No devices yet.' } = {}) {
   if (!devices.length) return `<div class="empty">${ic('device', 'xl')}<p>${esc(emptyText)}</p></div>`;
@@ -9,7 +9,7 @@ export function deviceList(devices, { emptyText = 'No devices yet.' } = {}) {
       <span class="dot ${d.online ? 'on' : ''}"></span>
       <div class="grow">
         <div class="hstack"><span class="title">${esc(d.name)}</span>${deviceFlags(d)}</div>
-        <div class="sub">Windows · ${state}${d.version ? ` · Sundial ${esc(d.version)}` : ''}${d.online ? '' : ' · limits still apply while offline'}</div>
+        <div class="sub">${platformName(d)} · ${state}${d.version ? ` · Sundial ${esc(d.version)}` : ''}${d.online ? '' : ' · limits still apply while offline'}</div>
       </div>
       <button class="link-btn" data-dev-action="rename" data-id="${d.id}" data-name="${esc(d.name)}">Rename</button>
       <button class="link-btn quiet" data-dev-action="remove" data-id="${d.id}" data-name="${esc(d.name)}">Remove</button>
@@ -51,13 +51,13 @@ export async function pairDialog(child) {
   const d = dialog(`<div class="d-body">
       <h2>Add a device for ${esc(child.name)}</h2>
       <ol class="steps">
-        <li>On ${esc(child.name)}'s Windows PC, run the <b>Sundial setup</b> as an administrator.</li>
+        <li>On ${esc(child.name)}'s computer, install Sundial: on Windows run <b>Sundial-Setup</b> as an administrator; on Linux install the <b>.deb</b> or <b>.pacman</b> package.</li>
         <li>When Sundial opens, enter this server address: <code>${esc(location.origin)}</code></li>
         <li>Enter this pairing code:</li>
       </ol>
       <div class="code">${code.slice(0, 3)} ${code.slice(3)}</div>
       <p class="muted small" id="pair-status" style="text-align:center">Waiting for the PC… code expires in 15 minutes.</p>
-      <p class="muted small">Tip: give ${esc(child.name)} a standard (not administrator) Windows account, so they can't uninstall Sundial.</p>
+      <p class="muted small">Tip: give ${esc(child.name)} a standard account (not an administrator, and no sudo on Linux), so they can't uninstall Sundial.</p>
     </div>
     <div class="d-foot"><button class="btn primary" data-close>Done</button></div>`);
   d.addEventListener('close', () => {
@@ -88,7 +88,7 @@ export async function renderDevices(main) {
   if (!isCurrent(token)) return;
   main.innerHTML = `
     <div class="page-head"><div class="grow"><h1>Devices</h1>
-      <p class="muted" style="margin-top:4px">Windows PCs with Sundial. Each one is paired to a child.</p></div></div>
+      <p class="muted" style="margin-top:4px">Windows and Linux computers with Sundial. Each one is paired to a child.</p></div></div>
     ${family.length ? family.map((c) => `<div class="card">
       <div class="card-head">${avatar(c, 'sm')}<h3 class="grow">${esc(c.name)}</h3>
         <button class="btn" data-pair="${c.id}">Add a device</button></div>

@@ -58,7 +58,7 @@ function childColumn(child) {
 
 function welcome() {
   return `<div class="page-head"><div class="grow"><h1>Welcome to Sundial</h1>
-      <p class="muted" style="margin-top:6px">Add a child, then pair their Windows PC with a code. Their limits start working right away.</p></div></div>
+      <p class="muted" style="margin-top:6px">Add a child, then pair their Windows or Linux computer with a code. Their limits start working right away.</p></div></div>
     <button class="btn primary lg" id="add-child">Add a child</button>`;
 }
 
