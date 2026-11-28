@@ -6,6 +6,7 @@ import {
 } from '../app.js';
 import { childRing, todayLine, statusPill, COLORS } from './common.js';
 import { deviceList, pairDialog } from './devices.js';
+import { amountPickerHtml, bindAmountPicker, rememberRecentAmounts } from './amount-picker.js';
 
 const TABS = [
   ['screen', 'Screen time', 'clock'],
@@ -53,24 +54,22 @@ export async function renderChild(main, id, tab) {
 }
 
 function addTimeDialog(child, appKey = null, appName = null) {
-  let minutes = 30;
+  let chosenMinutes;
   dialog(`<div class="d-body">
       <h2>${appKey ? `More time for ${esc(appName)}` : 'Add screen time'}</h2>
       <p class="muted">${appKey ? `Give ${esc(child.name)} extra time on ${esc(appName)} today.` : `Give ${esc(child.name)} extra screen time today. It starts right away, even outside the usual hours.`}</p>
-      <div class="seg" id="amt">${[15, 30, 60, 120].map((m) => `<button type="button" data-m="${m}" class="${m === minutes ? 'on' : ''}">${minutesLabel(m)}</button>`).join('')}</div>
+      ${amountPickerHtml()}
+      <p class="muted small">Your last 3 different amounts appear here, or choose Custom for any amount up to 12 hours.</p>
       <div class="error"></div>
     </div>
     <div class="d-foot"><button class="btn" data-close>Cancel</button><button class="btn primary" type="submit">Add time</button></div>`, {
     onOpen(d) {
-      d.querySelector('#amt').addEventListener('click', (e) => {
-        const b = e.target.closest('button');
-        if (!b) return;
-        minutes = Number(b.dataset.m);
-        d.querySelectorAll('#amt button').forEach((x) => x.classList.toggle('on', x === b));
-      });
+      chosenMinutes = bindAmountPicker(d);
     },
     async onSubmit() {
-      await api(`/children/${child.id}/extra`, { method: 'POST', body: { minutes, kind: appKey ? 'app' : 'screen', appKey } });
+      const minutes = chosenMinutes();
+      const res = await api(`/children/${child.id}/extra`, { method: 'POST', body: { minutes, kind: appKey ? 'app' : 'screen', appKey } });
+      rememberRecentAmounts(res.recentMinutes);
       toast(`Added ${minutesLabel(minutes)} for ${child.name}`);
       rerender();
     },

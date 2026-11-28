@@ -274,3 +274,16 @@ ol.steps code { background: var(--subtle); padding: 1px 6px; border-radius: 4px;
   animation: spin .8s linear infinite; margin: 48px auto;
 }
 @keyframes spin { to { transform: rotate(360deg); } }
+
+.amount-picker .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip {
+  display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 14px; border-radius: 16px;
+  border: 1px solid var(--stroke-strong); background: #fff; color: var(--text); font: 14px var(--font); cursor: pointer;
+}
+.chip:hover { background: var(--card-hover); }
+.chip.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.chip-note { font-size: 11px; opacity: .75; }
+.custom-amount { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
+.custom-amount label { display: inline-flex; align-items: center; gap: 6px; color: var(--text-2); }
+.custom-amount input { width: 72px; }
+.req .amount-picker { max-width: 420px; }
