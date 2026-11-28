@@ -33,5 +33,10 @@ There's no email reset yet. In the Neon SQL editor you can delete the account wi
 ### What's stored about my children?
 Their name, color and time zone; their schedule and app rules; daily screen time totals per app; the names and icons of apps they've used; requests for more time; and their paired devices. No screenshots, browsing history or keystrokes are collected.
 
-### Can I rename the site or change its look?
+### Can I change how the website looks?
+Yes. Under **Settings → Appearance** each parent can pick light, dark or match my device, and an accent color (or any color code). The choice is saved to the account, so it follows you to other devices.
+
+Your kids pick their own lock screen color and theme in Sundial on their PC; the website doesn't change it.
+
+### Can I rename the site or change its code?
 The website is plain HTML, CSS and JavaScript in `public/`, with no build step. Edit the files and push.
