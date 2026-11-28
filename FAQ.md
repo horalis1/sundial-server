@@ -1,0 +1,34 @@
+# Sundial Server: FAQ
+
+### Does it cost anything?
+Not with the free plans of Render (web service) and Neon (database). The trade-offs are that Render's free service sleeps when idle, and Neon's free plan has storage and compute limits that are far more than one family needs. The same code runs on any host that supports Node.js, such as Railway, Fly.io or a home PC.
+
+### Why does the website take so long to load sometimes?
+Render's free plan puts the service to sleep after about 15 minutes with no traffic. The first visit after that wakes it up, which takes up to a minute. While a child is using a PC it syncs every minute, which keeps the server awake.
+
+### Can more than one parent use the same family?
+Not yet. Each account has its own children. Share one sign-in between parents for now.
+
+### Can other families use my server?
+Yes. Each parent account only sees its own children and devices. Leave `ALLOW_SIGNUP` set to `true` while they create their accounts, then set it to `false`.
+
+### What happens to the children's PCs if the server is down?
+They keep enforcing the last rules they received, count screen time offline, and sync it when the server is back. Requests for more time and the parent website don't work until then. The parent PIN still works on the PC.
+
+### Is screen time shared between a child's PCs?
+Yes. The daily allowance is for the child, not per PC. Time used on any of their paired PCs counts toward the same limit.
+
+### Which time zone are schedules in?
+The child's time zone, set on their **Settings** tab on the website. PCs use it too, so changing the time zone on the PC doesn't change when limits apply.
+
+### How do I back up my data?
+Neon keeps a short restore history that you can use to roll the database back; see Neon's documentation for how far back your plan goes. For a full copy, use `pg_dump` with your `DATABASE_URL`.
+
+### How do I reset a forgotten parent password?
+There's no email reset yet. In the Neon SQL editor you can delete the account with `delete from parents where email = 'you@example.com';`, which also deletes its children and devices, then sign up again. Alternatively, generate a new bcrypt hash and update `password_hash` for that row.
+
+### What's stored about my children?
+Their name, color and time zone; their schedule and app rules; daily screen time totals per app; the names and icons of apps they've used; requests for more time; and their paired devices. No screenshots, browsing history or keystrokes are collected.
+
+### Can I rename the site or change its look?
+The website is plain HTML, CSS and JavaScript in `public/`, with no build step. Edit the files and push.
