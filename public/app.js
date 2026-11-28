@@ -60,7 +60,7 @@ export function ring(usedMin, limitMin, { size = 88, stroke = 8, label, sub } = 
   const color = !limitMin ? 'var(--accent)' : frac >= 1 ? 'var(--danger)' : frac >= 0.85 ? '#f2a007' : 'var(--accent)';
   return `<div class="ring" style="width:${size}px;height:${size}px">
     <svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">
-      <circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="#e8e8e8" stroke-width="${stroke}"/>
+      <circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="var(--track)" stroke-width="${stroke}"/>
       <circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="${color}" stroke-width="${stroke}" stroke-linecap="round"
         stroke-dasharray="${c}" stroke-dashoffset="${c * (1 - frac)}" ${frac === 0 ? 'opacity="0"' : ''}/>
     </svg>
@@ -132,24 +132,53 @@ async function refreshPending() {
 }
 setInterval(refreshPending, 15000);
 
+const APPEARANCE_KEY = 'sundial-appearance';
+const darkScheme = window.matchMedia('(prefers-color-scheme: dark)');
+
+export function applyAppearance({ theme = 'system', accent = '#2457C5' } = {}) {
+  const dark = theme === 'dark' || (theme === 'system' && darkScheme.matches);
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  document.documentElement.style.setProperty('--accent', accent);
+  localStorage.setItem(APPEARANCE_KEY, JSON.stringify({ theme, accent }));
+}
+
+function savedAppearance() {
+  try {
+    return JSON.parse(localStorage.getItem(APPEARANCE_KEY)) || {};
+  } catch {
+    return {};
+  }
+}
+
+applyAppearance(savedAppearance());
+darkScheme.addEventListener('change', () => applyAppearance(savedAppearance()));
+
 function shell(active) {
-  const kids = (state.family || [])
-    .map((c) => `<a class="item kid-link ${active === `child:${c.id}` ? 'active' : ''}" href="#/child/${c.id}">${avatar(c, 'sm')}<span>${esc(c.name)}</span></a>`)
-    .join('');
-  return `<div class="shell">
-    <nav class="nav">
-      <div class="brand"><img src="/logo/sundial-64.png" alt=""><div><b>Sundial</b><span>Family screen time</span></div></div>
-      <a class="item ${active === 'family' ? 'active' : ''}" href="#/">${ic('family')}<span>Family</span></a>
-      <a class="item ${active === 'requests' ? 'active' : ''}" href="#/requests">${ic('hand')}<span>Requests</span>
-        <span id="nav-badge" class="badge ${state.pending ? '' : 'hidden'}">${state.pending}</span></a>
-      <a class="item ${active === 'devices' ? 'active' : ''}" href="#/devices">${ic('device')}<span>Devices</span></a>
-      ${kids ? `<div class="section">Children</div>${kids}` : ''}
-      <div class="spacer"></div>
-      <a class="item ${active === 'settings' ? 'active' : ''}" href="#/settings">${ic('settings')}<span>Settings</span></a>
-      <div class="account">${esc(state.me?.email || '')}</div>
-    </nav>
-    <main class="main" id="main"><div class="spinner"></div></main>
-  </div>`;
+  const link = (href, key, label, extra = '') => `<a href="${href}" class="${active === key ? 'active' : ''}">${label}${extra}</a>`;
+  const kids = (state.family || []).map((c) => link(`#/child/${c.id}`, `child:${c.id}`, esc(c.name))).join('');
+  const badge = `<span id="nav-badge" class="badge ${state.pending ? '' : 'hidden'}">${state.pending}</span>`;
+  return `<header class="topbar">
+      <div class="topbar-inner">
+        <a class="brand" href="#/"><img src="/logo/sundial-64.png" alt=""><span>Sundial</span></a>
+        <nav class="topnav">
+          ${link('#/', 'family', 'Home')}
+          ${kids}
+          ${link('#/requests', 'requests', 'Requests', badge)}
+          ${link('#/devices', 'devices', 'Devices')}
+          ${link('#/settings', 'settings', 'Settings')}
+        </nav>
+        <span class="account">${esc(state.me?.email || '')}</span>
+        <button class="menu-btn" type="button" aria-label="Menu">${ic('menu')}</button>
+      </div>
+    </header>
+    <main class="page" id="main"><div class="spinner"></div></main>`;
+}
+
+function bindShell() {
+  const topbar = root.querySelector('.topbar');
+  if (!topbar) return;
+  topbar.querySelector('.menu-btn').addEventListener('click', () => topbar.classList.toggle('open'));
+  topbar.querySelectorAll('.topnav a').forEach((a) => a.addEventListener('click', () => topbar.classList.remove('open')));
 }
 
 const root = document.getElementById('root');
@@ -168,6 +197,7 @@ async function route() {
   if (!state.me) {
     try {
       state.me = await api('/me');
+      applyAppearance(state.me);
     } catch {
       return;
     }
@@ -193,6 +223,7 @@ async function route() {
     view = renderSettings;
   }
   root.innerHTML = shell(active);
+  bindShell();
   const main = document.getElementById('main');
   try {
     await view(main, ...args);
