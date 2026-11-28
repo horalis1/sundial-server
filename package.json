@@ -7,7 +7,7 @@
   "scripts": {
     "start": "node src/index.js",
     "dev": "node --watch src/index.js",
-    "test": "node --test test/ shared/test/"
+    "test": "node --test \"test/*.test.js\" \"shared/test/*.test.js\""
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.1",
