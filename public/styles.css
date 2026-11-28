@@ -217,7 +217,7 @@ label.field input, label.field select { font-weight: 400; }
 .more-requests { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; padding: 14px 0; border-bottom: 1px solid var(--rule); color: var(--text-2); }
 .more-requests b { color: var(--text); font-weight: 400; }
 
-.today-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 0; }
+.today-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 440px), 1fr)); gap: 0; }
 .kid { padding: 8px 40px 8px 0; cursor: pointer; }
 .kid + .kid { padding-left: 40px; border-left: 1px solid var(--rule); }
 .kid-head { display: flex; align-items: center; gap: 12px; margin-bottom: 26px; }

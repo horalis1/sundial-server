@@ -1,5 +1,5 @@
 import { formatDuration, formatClock, localParts } from '/shared/rules.js';
-import { esc, ic, ring } from '../app.js';
+import { esc, ic, ring, timeAgo } from '../app.js';
 
 export const COLORS = ['#0F6CBD', '#C239B3', '#038387', '#CA5010', '#8764B8', '#498205', '#D13438', '#4F6BED'];
 
@@ -45,6 +45,52 @@ export function statusPill(child) {
   if (s.locked) return `<span class="pill bad">${ic('lock', 'sm')} Locked</span>`;
   if (online) return `<span class="pill ok"><span class="dot on"></span> Active now</span>`;
   return '<span class="pill">Offline</span>';
+}
+
+const WEEKDAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const CHART_HEIGHT = 120;
+
+export function hoursMinutes(sec) {
+  const total = Math.round(sec / 60);
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
+}
+
+export function weekChart(history, { showLimits = false } = {}) {
+  const highest = Math.max(60, ...history.map((d) => d.usedSec / 60), ...(showLimits ? history.map((d) => d.limitMin || 0) : []));
+  const px = (minutes) => Math.round((minutes / highest) * CHART_HEIGHT);
+  const last = history.length - 1;
+  const days = history.map((d, i) => `<div class="day ${i === last ? 'today' : ''}">
+      ${showLimits && d.limitMin != null ? `<span class="limit" style="bottom:${px(d.limitMin)}px" title="Daily limit ${formatDuration(d.limitMin)}"></span>` : ''}
+      <span class="val">${hoursMinutes(d.usedSec)}</span>
+      <span class="col" style="height:${px(d.usedSec / 60)}px"></span>
+    </div>`).join('');
+  const labels = history.map((d, i) => `<span class="${i === last ? 'today' : ''}">${i === last ? 'Today' : WEEKDAY_SHORT[d.weekday]}</span>`).join('');
+  return `<div class="week">${days}</div><div class="week-labels">${labels}</div>
+    ${showLimits ? '<div class="legend"><i></i> Daily limit</div>' : ''}`;
+}
+
+export function statusLine(child) {
+  const online = child.devices.filter((d) => d.online);
+  const locked = online.filter((d) => d.locked);
+  if (!child.devices.length) return 'No devices paired yet';
+  if (!child.status.enabled) return 'Limits are paused';
+  if (locked.length) return `Locked on ${locked.map((d) => esc(d.name)).join(' and ')}`;
+  if (online.length) return `Using ${online.map((d) => esc(d.name)).join(' and ')} now`;
+  const lastSeen = Math.max(...child.devices.map((d) => d.lastSeen || 0));
+  return lastSeen ? `Offline · last seen ${timeAgo(lastSeen)}` : 'Offline';
+}
+
+export function timeLeft(child) {
+  const s = child.status;
+  const used = usedMin(child);
+  if (!s.enabled) return { big: 'Paused', small: `${formatDuration(used)} used today`, fraction: null };
+  if (s.limitMin == null) return { big: formatDuration(used), small: 'used today · no daily limit', fraction: null };
+  const left = s.locked ? 0 : Math.max(0, Math.round((s.remainingSec ?? 0) / 60));
+  let small = `left of ${formatDuration(s.limitMin)}`;
+  if (s.reason === 'limit') small += ' · limit reached';
+  else if (s.reason === 'schedule') small = todayLine(child).toLowerCase();
+  else if (s.reason === 'noaccess') small = 'no screen time today';
+  return { big: formatDuration(left), small, fraction: Math.min(1, used / Math.max(1, s.limitMin)) };
 }
 
 export function deviceFlags(d) {
