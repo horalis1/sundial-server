@@ -131,3 +131,29 @@ test('the last 3 different amounts given are remembered, newest first', async ()
   const tooMuch = await call(`/children/${childId}/extra`, { method: 'POST', body: { minutes: 721 } });
   assert.equal(tooMuch.status, 400);
 });
+
+test('appearance settings are saved per parent', async () => {
+  let me = await call('/me');
+  assert.equal(me.data.theme, 'system');
+  assert.equal(me.data.accent, '#2457C5');
+  let r = await call('/settings/appearance', { method: 'PUT', body: { theme: 'dark', accent: '#d9480f' } });
+  assert.equal(r.status, 200);
+  me = await call('/me');
+  assert.equal(me.data.theme, 'dark');
+  assert.equal(me.data.accent, '#D9480F');
+  r = await call('/settings/appearance', { method: 'PUT', body: { theme: 'neon', accent: '#123456' } });
+  assert.equal(r.status, 400);
+  r = await call('/settings/appearance', { method: 'PUT', body: { theme: 'light', accent: 'red' } });
+  assert.equal(r.status, 400);
+});
+
+test('family summaries include 7 days of history and top apps', async () => {
+  const fam = await call('/family');
+  const child = fam.data.children[0];
+  assert.equal(child.history.length, 7);
+  assert.equal(child.history[6].date, child.today);
+  assert.equal(child.history[6].usedSec, child.usage.total);
+  assert.ok(child.history.every((d) => d.weekday >= 0 && d.weekday <= 6));
+  assert.equal(child.topApps[0].key, 'minecraft.exe');
+  assert.equal(child.topApps[0].name, 'Minecraft');
+});

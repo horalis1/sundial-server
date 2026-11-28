@@ -50,6 +50,36 @@ function deviceDto(d) {
   };
 }
 
+const HISTORY_DAYS = 7;
+const TOP_APPS_SHOWN = 3;
+
+function shiftDate(date, days) {
+  const d = new Date(`${date}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+async function usageHistory(child, schedule, today) {
+  const history = [];
+  for (let offset = HISTORY_DAYS - 1; offset >= 0; offset--) {
+    const date = shiftDate(today, -offset);
+    const weekday = new Date(`${date}T12:00:00Z`).getUTCDay();
+    const usage = await getUsage(child.id, date);
+    history.push({ date, weekday, usedSec: usage.total, limitMin: schedule[weekday]?.limit ?? null });
+  }
+  return history;
+}
+
+async function topAppsToday(child, usage) {
+  const keys = Object.entries(usage.apps)
+    .filter(([key]) => !isSystemApp(key))
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, TOP_APPS_SHOWN);
+  if (!keys.length) return [];
+  const names = new Map((await many('select app_key, display_name from seen_apps where child_id = $1', [child.id])).map((r) => [r.app_key, r.display_name]));
+  return keys.map(([key, usedSec]) => ({ key, name: names.get(key) || key.replace(/\.exe$/, ''), usedSec }));
+}
+
 async function childSummary(child) {
   const bundle = await getBundle(child.id);
   const now = new Date();
@@ -58,6 +88,8 @@ async function childSummary(child) {
   const status = computeStatus({ rules: bundle.rules, usage, now, timeZone: child.timezone });
   const devices = (await many('select * from devices where child_id = $1 order by created_at', [child.id])).map(deviceDto);
   return {
+    history: await usageHistory(child, bundle.rules.schedule, today),
+    topApps: await topAppsToday(child, usage),
     id: child.id,
     name: child.name,
     color: child.color,
@@ -329,6 +361,15 @@ export function parentRoutes(router) {
     const kids = await many('select id from children where parent_id = $1', [req.parentId]);
     kids.forEach((k) => invalidateChild(k.id));
     res.json({ ok: true });
+  }));
+
+  router.put('/settings/appearance', wrap(async (req, res) => {
+    const theme = req.body?.theme;
+    const accent = String(req.body?.accent || '').toUpperCase();
+    if (!['light', 'dark', 'system'].includes(theme)) throw new HttpError(400, 'Choose light, dark or match my device.');
+    if (!/^#[0-9A-F]{6}$/.test(accent)) throw new HttpError(400, 'Colors must look like #2457C5.');
+    await query('update parents set theme = $1, accent = $2 where id = $3', [theme, accent, req.parentId]);
+    res.json({ theme, accent });
   }));
 }
 

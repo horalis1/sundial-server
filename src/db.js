@@ -97,6 +97,8 @@ create table if not exists kv (
   value text not null
 );
 alter table parents add column if not exists recent_minutes jsonb not null default '[]'::jsonb;
+alter table parents add column if not exists theme text not null default 'system';
+alter table parents add column if not exists accent text not null default '#2457C5';
 `;
 
 export async function initDb() {
