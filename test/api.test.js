@@ -91,6 +91,7 @@ test('full family flow: sign up, pair a PC, sync, request time, approve', async 
 
   r = await call(`/requests/${reqId}/approve`, { method: 'POST', body: { minutes: 15 } });
   assert.equal(r.status, 200);
+  assert.deepEqual(r.data.recentMinutes, [15]);
 
   r = await call('/device/sync', { method: 'POST', token, body: { date, now: Date.now(), usageDelta: { total: 0 } } });
   assert.equal(r.data.requests[0].status, 'approved');
@@ -115,4 +116,18 @@ test('full family flow: sign up, pair a PC, sync, request time, approve', async 
 test('non-JSON writes are rejected (CSRF guard)', async () => {
   const res = await fetch(`${base}/api/auth/logout`, { method: 'POST', body: 'x', headers: { 'Content-Type': 'text/plain' } });
   assert.equal(res.status, 415);
+});
+
+test('the last 3 different amounts given are remembered, newest first', async () => {
+  const fam = await call('/family');
+  const childId = fam.data.children[0].id;
+  const give = async (minutes) => (await call(`/children/${childId}/extra`, { method: 'POST', body: { minutes } })).data.recentMinutes;
+  assert.deepEqual(await give(45), [45, 15]);
+  assert.deepEqual(await give(90), [90, 45, 15]);
+  assert.deepEqual(await give(15), [15, 90, 45]);
+  assert.deepEqual(await give(7), [7, 15, 90]);
+  const me = await call('/me');
+  assert.deepEqual(me.data.recentMinutes, [7, 15, 90]);
+  const tooMuch = await call(`/children/${childId}/extra`, { method: 'POST', body: { minutes: 721 } });
+  assert.equal(tooMuch.status, 400);
 });

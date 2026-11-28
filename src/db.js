@@ -96,6 +96,7 @@ create table if not exists kv (
   key text primary key,
   value text not null
 );
+alter table parents add column if not exists recent_minutes jsonb not null default '[]'::jsonb;
 `;
 
 export async function initDb() {

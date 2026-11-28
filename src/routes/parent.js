@@ -4,7 +4,7 @@ import { hashPin, isValidPin } from '@sundial/shared/pin.js';
 import { requireParent } from '../auth.js';
 import { many, one, query } from '../db.js';
 import {
-  getBundle, getUsage, getPresence, invalidateChild, invalidateDevices, forgetDevice, requestDto,
+  getBundle, getUsage, getPresence, invalidateChild, invalidateDevices, forgetDevice, requestDto, parseJson,
 } from '../cache.js';
 
 const ONLINE_MS = 3 * 60000;
@@ -91,6 +91,15 @@ function cleanMinutes(v, { allowNull = false, max = 1440 } = {}) {
   const n = Math.round(Number(v));
   if (!Number.isFinite(n) || n < 0 || n > max) throw new HttpError(400, `Minutes must be between 0 and ${max}.`);
   return n;
+}
+
+const RECENT_AMOUNTS_KEPT = 3;
+
+async function rememberAmount(parentId, minutes) {
+  const row = await one('select recent_minutes from parents where id = $1', [parentId]);
+  const recent = [minutes, ...parseJson(row?.recent_minutes, []).filter((m) => m !== minutes)].slice(0, RECENT_AMOUNTS_KEPT);
+  await query('update parents set recent_minutes = $1 where id = $2', [JSON.stringify(recent), parentId]);
+  return recent;
 }
 
 export function parentRoutes(router) {
@@ -223,7 +232,8 @@ export function parentRoutes(router) {
     const date = localParts(new Date(), child.timezone).date;
     await query('insert into extensions (id, child_id, date, kind, app_key, minutes) values ($1, $2, $3, $4, $5, $6)', [randomUUID(), child.id, date, kind, appKey, minutes]);
     invalidateChild(child.id);
-    res.json(await childSummary(child));
+    const recentMinutes = await rememberAmount(req.parentId, minutes);
+    res.json({ ...(await childSummary(child)), recentMinutes });
   }));
 
   router.get('/requests', wrap(async (req, res) => {
@@ -256,7 +266,8 @@ export function parentRoutes(router) {
     await query('insert into extensions (id, child_id, date, kind, app_key, minutes) values ($1, $2, $3, $4, $5, $6)', [randomUUID(), r.child_id, r.date, r.kind, r.app_key, minutes]);
     await query("update time_requests set status = 'approved', granted_min = $1, resolved_at = now() where id = $2", [minutes, r.id]);
     invalidateChild(r.child_id);
-    res.json({ ok: true });
+    const recentMinutes = await rememberAmount(req.parentId, minutes);
+    res.json({ ok: true, recentMinutes });
   }));
 
   router.post('/requests/:id/deny', wrap(async (req, res) => {

@@ -1,6 +1,7 @@
 import { createHmac, randomBytes, randomUUID, timingSafeEqual, createHash } from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import { one, query, kvGet, kvSet } from './db.js';
+import { parseJson } from './cache.js';
 
 const COOKIE = 'sd_session';
 const SESSION_DAYS = 30;
@@ -113,9 +114,9 @@ export function authRoutes(router) {
   });
 
   router.get('/me', requireParent, async (req, res) => {
-    const p = await one('select id, email, pin_hash is not null as has_pin from parents where id = $1', [req.parentId]);
+    const p = await one('select id, email, pin_hash is not null as has_pin, recent_minutes from parents where id = $1', [req.parentId]);
     if (!p) return res.status(401).json({ error: 'Please sign in.' });
-    res.json({ id: p.id, email: p.email, hasPin: p.has_pin });
+    res.json({ id: p.id, email: p.email, hasPin: p.has_pin, recentMinutes: parseJson(p.recent_minutes, []) });
   });
 
   router.post('/me/password', requireParent, async (req, res) => {
