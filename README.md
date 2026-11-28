@@ -2,7 +2,8 @@
 
 The Sundial server is the parent website and the API that children's PCs talk to. Parents use it to set screen time schedules and app limits, and to answer requests for more time. The Windows app that enforces the limits lives in the [sundial-client](https://github.com/horalis1/sundial-client) repository.
 
-- **Website:** sign in, add children, set daily limits and allowed hours, limit or block apps, approve or decline requests, pair devices, set a parent PIN.
+- **Website:** sign in, add children, set daily limits and allowed hours, limit or block apps, approve or decline requests, give extra time, pair devices, set a parent PIN.
+- **Giving time:** choose any amount up to 12 hours with **Custom**. Your last 3 different amounts are offered as quick picks, on every device you sign in from.
 - **Device API:** pairing, a once-a-minute sync of usage and rules, and time requests from the child's PC.
 - **Storage:** PostgreSQL (for example a free [Neon](https://neon.com) database), or an embedded database for local testing.
 

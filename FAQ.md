@@ -6,6 +6,9 @@ Not with the free plans of Render (web service) and Neon (database). The trade-o
 ### Why does the website take so long to load sometimes?
 Render's free plan puts the service to sleep after about 15 minutes with no traffic. The first visit after that wakes it up, which takes up to a minute. While a child is using a PC it syncs every minute, which keeps the server awake.
 
+### Can I give an amount of time that isn't in the list?
+Yes. In **Add time** and on the **Requests** page, choose **Custom** and enter hours and minutes, up to 12 hours at a time. The last 3 different amounts you've given are shown as quick picks next time. When approving a request, the amount the child asked for is marked *asked*.
+
 ### Can more than one parent use the same family?
 Not yet. Each account has its own children. Share one sign-in between parents for now.
 
