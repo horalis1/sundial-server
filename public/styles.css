@@ -287,3 +287,4 @@ ol.steps code { background: var(--subtle); padding: 1px 6px; border-radius: 4px;
 .custom-amount label { display: inline-flex; align-items: center; gap: 6px; color: var(--text-2); }
 .custom-amount input { width: 72px; }
 .req .amount-picker { max-width: 420px; }
+.req-amount { margin-top: 12px; }

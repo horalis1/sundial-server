@@ -1,4 +1,5 @@
 import { api, esc, ic, toast, timeAgo, currentToken, isCurrent, minutesLabel, rerender } from '../app.js';
+import { amountPickerHtml, bindAmountPicker, rememberRecentAmounts } from './amount-picker.js';
 
 function what(r) {
   if (r.kind === 'app') return `${minutesLabel(r.minutes)} more on <b>${esc(r.appName || r.appKey)}</b>`;
@@ -18,9 +19,9 @@ export async function renderRequests(main) {
         <div><b>${esc(r.childName)}</b> wants ${what(r)}</div>
         <div class="muted small">${esc(timeAgo(r.createdAt))}${r.deviceName ? ` · on ${esc(r.deviceName)}` : ''}</div>
         ${r.message ? `<div class="msg">“${esc(r.message)}”</div>` : ''}
+        <div class="req-amount">${amountPickerHtml({ requested: r.minutes })}</div>
       </div>
       <div class="actions">
-        <select class="amt" aria-label="Amount">${[15, 30, 60, 120].map((m) => `<option value="${m}" ${m === r.minutes ? 'selected' : ''}>${minutesLabel(m)}</option>`).join('')}</select>
         <button class="btn primary approve">${ic('check', 'sm')} Approve</button>
         <button class="btn deny">${ic('close', 'sm')} Decline</button>
       </div>
@@ -43,13 +44,17 @@ export async function renderRequests(main) {
     ${done.length ? `<h3 style="margin:28px 0 12px">Earlier this week</h3><div class="card">${done.map(doneRow).join('')}</div>` : ''}`;
 
   main.querySelector('#refresh').addEventListener('click', () => rerender());
+  let parentIsChoosing = false;
   main.querySelectorAll('.req').forEach((el) => {
     const r = pending.find((x) => x.id === el.dataset.id);
+    const chosenMinutes = bindAmountPicker(el);
+    el.addEventListener('click', () => { parentIsChoosing = true; });
     const act = async (action) => {
       el.querySelectorAll('button').forEach((b) => (b.disabled = true));
       try {
-        const minutes = Number(el.querySelector('.amt').value);
-        await api(`/requests/${r.id}/${action}`, { method: 'POST', body: action === 'approve' ? { minutes } : {} });
+        const minutes = action === 'approve' ? chosenMinutes() : null;
+        const res = await api(`/requests/${r.id}/${action}`, { method: 'POST', body: action === 'approve' ? { minutes } : {} });
+        rememberRecentAmounts(res.recentMinutes);
         toast(action === 'approve' ? `${r.childName} got ${minutesLabel(minutes)} more` : `Declined ${r.childName}'s request`);
         rerender();
       } catch (err) {
@@ -63,7 +68,7 @@ export async function renderRequests(main) {
 
   setTimeout(function tick() {
     if (!isCurrent(token)) return;
-    if (document.hidden || main.querySelector('select:focus')) return setTimeout(tick, 15000);
+    if (document.hidden || parentIsChoosing) return setTimeout(tick, 15000);
     renderRequests(main).catch(() => {});
   }, 15000);
 }
