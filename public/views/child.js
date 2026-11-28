@@ -4,15 +4,15 @@ import {
 import {
   api, avatar, dialog, esc, ic, toast, state, rerender, currentToken, isCurrent, MINUTE_CHOICES, minutesLabel,
 } from '../app.js';
-import { childRing, todayLine, statusPill, COLORS } from './common.js';
+import { COLORS, statusLine, timeLeft, weekChart } from './common.js';
 import { deviceList, pairDialog } from './devices.js';
 import { amountPickerHtml, bindAmountPicker, rememberRecentAmounts } from './amount-picker.js';
 
 const TABS = [
-  ['screen', 'Screen time', 'clock'],
-  ['apps', 'Apps & games', 'game'],
-  ['devices', 'Devices', 'device'],
-  ['settings', 'Settings', 'settings'],
+  ['screen', 'Screen time'],
+  ['apps', 'Apps and games'],
+  ['devices', 'Devices'],
+  ['settings', 'Settings'],
 ];
 
 export async function renderChild(main, id, tab) {
@@ -20,28 +20,31 @@ export async function renderChild(main, id, tab) {
   const child = await api(`/children/${id}`);
   if (!isCurrent(token)) return;
 
+  const left = timeLeft(child);
   main.innerHTML = `
-    <div class="crumbs"><a href="#/">Family</a>${ic('chevron-right', 'sm')}<span>${esc(child.name)}</span></div>
-    <div class="page-head">
+    <div class="child-head">
       ${avatar(child, 'lg')}
-      <div class="grow"><div class="hstack"><h1>${esc(child.name)}</h1>${statusPill(child)}</div>
-        <p class="muted" style="margin-top:4px">${esc(todayLine(child))}</p></div>
-      ${childRing(child, 76)}
-      <div class="stack" style="gap:8px">
-        <button class="btn primary" id="add-time">${ic('plus', 'sm')} Add time</button>
-        <label class="toggle" title="Turn all of ${esc(child.name)}'s limits on or off"><input type="checkbox" id="enabled" ${child.enabled ? 'checked' : ''}><span class="track"></span><span>Limits on</span></label>
+      <div class="grow"><h1>${esc(child.name)}</h1>
+        <p class="muted">${statusLine(child)}${child.devices.length && child.enabled ? ' · limits on' : ''}</p></div>
+      <div class="left-today"><span class="muted">${child.status.limitMin == null || !child.enabled ? 'Used today' : 'Left today'}</span><b>${left.big}</b></div>
+      <div class="head-actions">
+        <button class="btn primary" id="add-time">Add time</button>
+        <button class="btn" id="pause">${child.enabled ? 'Pause limits' : 'Turn limits back on'}</button>
       </div>
     </div>
-    <nav class="tabs">${TABS.map(([k, label, icon]) => `<a href="#/child/${id}/${k}" class="${tab === k ? 'on' : ''}">${ic(icon, 'sm')}${label}</a>`).join('')}</nav>
+    <nav class="tabs">${TABS.map(([k, label]) => `<a href="#/child/${id}/${k}" class="${tab === k ? 'on' : ''}">${label}</a>`).join('')}</nav>
     <section id="tab"></section>`;
 
   main.querySelector('#add-time').addEventListener('click', () => addTimeDialog(child));
-  main.querySelector('#enabled').addEventListener('change', async (e) => {
+  main.querySelector('#pause').addEventListener('click', async (e) => {
+    e.target.disabled = true;
     try {
-      await api(`/children/${id}`, { method: 'PATCH', body: { enabled: e.target.checked } });
-      toast(e.target.checked ? 'Limits are on' : `Limits are off. ${child.name} can use their devices freely.`);
+      await api(`/children/${id}`, { method: 'PATCH', body: { enabled: !child.enabled } });
+      toast(child.enabled ? `Limits are paused. ${child.name} can use their devices freely.` : 'Limits are back on');
+      state.family = null;
       rerender();
     } catch (err) {
+      e.target.disabled = false;
       toast(err.message, { error: true });
     }
   });
@@ -50,7 +53,50 @@ export async function renderChild(main, id, tab) {
   if (tab === 'apps') return renderApps(section, child, token);
   if (tab === 'devices') return renderChildDevices(section, child);
   if (tab === 'settings') return renderChildSettings(section, child);
-  return renderSchedule(section, child);
+  return renderScreenTime(section, child);
+}
+
+const DAY_ORDER = [1, 2, 3, 4, 5, 6, 0];
+
+function rangesText(day) {
+  if (day.limit === 0) return 'No screen time';
+  if (!day.ranges.length) return 'Never';
+  if (day.ranges.length === 1 && day.ranges[0][0] === '00:00' && day.ranges[0][1] === '24:00') return 'Any time';
+  return day.ranges.map(([a, b]) => `${formatClock(parseHM(a))} and ${formatClock(parseHM(b))}`).join(', ');
+}
+
+function scheduleGroups(schedule, todayWeekday) {
+  const groups = [];
+  for (const d of DAY_ORDER) {
+    const key = JSON.stringify(schedule[d]);
+    const last = groups[groups.length - 1];
+    if (last && last.key === key && d !== todayWeekday && !last.days.includes(todayWeekday)) last.days.push(d);
+    else groups.push({ key, days: [d], day: schedule[d] });
+  }
+  return groups.map((g) => {
+    const first = WEEKDAYS[g.days[0]];
+    const label = g.days.length === 7 ? 'Every day'
+      : g.days.length === 1 ? first
+        : `${first} – ${WEEKDAYS[g.days[g.days.length - 1]]}`;
+    return { ...g, label, today: g.days.includes(todayWeekday) };
+  });
+}
+
+function renderScreenTime(section, child) {
+  const today = localParts(new Date(), child.timezone);
+  const total = child.history.reduce((n, d) => n + d.usedSec, 0);
+  const rows = scheduleGroups(child.schedule, today.weekday).map((g) => `<tr class="${g.today && g.days.length === 1 ? 'today' : ''}">
+      <td>${g.label}${g.today && g.days.length === 1 ? ' (today)' : ''}</td>
+      <td>${g.day.limit == null ? 'No limit' : g.day.limit === 0 ? 'None' : formatDuration(g.day.limit)}</td>
+      <td>${rangesText(g.day)}</td></tr>`).join('');
+  section.innerHTML = `
+    <div class="section-title" style="margin-top:0"><h2>This week</h2></div>
+    <p class="muted" style="margin:-8px 0 24px">${formatDuration(total / 60)} in total · ${formatDuration(total / 60 / child.history.length)} a day on average</p>
+    ${weekChart(child.history, { showLimits: true })}
+    <div class="section-title"><h2>Schedule</h2><button class="btn" id="edit">Edit schedule</button></div>
+    <table class="sched-table"><thead><tr><th>Day</th><th>Allowance</th><th>Allowed between</th></tr></thead><tbody>${rows}</tbody></table>
+    <p class="muted small" style="margin-top:16px">Time is shared across all of ${esc(child.name)}'s devices. They get reminders when 15, 5 and 1 minutes are left, and can ask you for more when time runs out.</p>`;
+  section.querySelector('#edit').addEventListener('click', () => renderSchedule(section, child));
 }
 
 function addTimeDialog(child, appKey = null, appName = null) {
@@ -128,17 +174,13 @@ function renderSchedule(section, child) {
       : [1, 2, 3, 4, 5, 6, 0].map((d) => dayRow(d, WEEKDAYS[d], d === today.weekday)).join('');
     const dirty = JSON.stringify(sched) !== original;
     section.innerHTML = `
+      <p style="margin-bottom:16px"><button class="link-btn" id="back">← Back to screen time</button></p>
       <div class="card">
-        <div class="card-head"><div class="grow"><h3>Screen time schedule</h3>
+        <div class="card-head"><div class="grow"><h3>Edit schedule</h3>
           <p class="muted small">Choose how much time ${esc(child.name)} gets each day and when they can use their devices. Time is shared across all their devices.</p></div>
           <label class="toggle"><input type="checkbox" id="same" ${same ? 'checked' : ''}><span class="track"></span><span>Same every day</span></label>
         </div>
         ${rows}
-      </div>
-      <div class="card card-pad" style="display:flex;gap:16px;align-items:flex-start">
-        ${ic('info', 'lg')}
-        <div><h3>How it works on ${esc(child.name)}'s PC</h3>
-        <p class="muted" style="margin-top:4px">They get reminders when 15, 5 and 1 minutes are left. When time runs out, the screen locks and they can ask you for more time. You'll see the request here and can approve it from anywhere.</p></div>
       </div>
       ${dirty ? `<div class="savebar"><span>You have unsaved changes</span><button class="btn" id="discard">Discard</button><button class="btn primary" id="save">Save</button></div>` : ''}`;
     bind();
@@ -151,6 +193,10 @@ function renderSchedule(section, child) {
   };
 
   const bind = () => {
+    section.querySelector('#back').addEventListener('click', () => {
+      if (JSON.stringify(sched) !== original && !confirm('Discard your changes to the schedule?')) return;
+      renderScreenTime(section, child);
+    });
     section.querySelector('#same').addEventListener('change', (e) => {
       same = e.target.checked;
       if (same) sched = sched.map(() => JSON.parse(JSON.stringify(sched[today.weekday])));

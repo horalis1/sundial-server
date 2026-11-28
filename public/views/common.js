@@ -66,7 +66,7 @@ export function weekChart(history, { showLimits = false } = {}) {
     </div>`).join('');
   const labels = history.map((d, i) => `<span class="${i === last ? 'today' : ''}">${i === last ? 'Today' : WEEKDAY_SHORT[d.weekday]}</span>`).join('');
   return `<div class="week">${days}</div><div class="week-labels">${labels}</div>
-    ${showLimits ? '<div class="legend"><i></i> Daily limit</div>' : ''}`;
+    ${showLimits && history.some((d) => d.limitMin != null) ? '<div class="legend"><i></i> Daily limit</div>' : ''}`;
 }
 
 export function statusLine(child) {
