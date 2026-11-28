@@ -221,6 +221,7 @@ async function route() {
   } else if (parts[0] === 'settings') {
     active = 'settings';
     view = renderSettings;
+    args = [parts[1] || 'appearance'];
   }
   root.innerHTML = shell(active);
   bindShell();
