@@ -8,6 +8,7 @@ import { COLORS, statusLine, timeLeft, weekChart } from './common.js';
 import { deviceList, pairDialog } from './devices.js';
 import { amountPickerHtml, bindAmountPicker, rememberRecentAmounts } from './amount-picker.js';
 import { unlockCodeDialog } from './unlock-codes.js';
+import { pickTime, timeLabel } from './time-wheel.js';
 
 const TABS = [
   ['screen', 'Screen time'],
@@ -156,9 +157,9 @@ function renderSchedule(section, child) {
     const day = sched[d];
     const noTime = day.limit === 0;
     const chips = day.ranges.map(([s, e], i) => `<span class="range-chip" data-i="${i}">
-        <input type="time" class="from" value="${s}" step="900" aria-label="From">
+        <button type="button" class="time-btn from" data-value="${s}" aria-label="From ${timeLabel(s)}">${timeLabel(s)}</button>
         <span class="muted">to</span>
-        <input type="time" class="to" value="${e === '24:00' ? '23:59' : e}" step="900" aria-label="To">
+        <button type="button" class="time-btn to" data-value="${e}" aria-label="Until ${timeLabel(e)}">${timeLabel(e)}</button>
         <button type="button" class="btn icon del" title="Remove">${ic('close', 'sm')}</button></span>`).join('');
     return `<div class="sched-row" data-d="${d}">
       <div class="day">${label}${isToday ? ' <span class="pill info" style="margin-left:4px">Today</span>' : ''}</div>
@@ -218,14 +219,20 @@ function renderSchedule(section, child) {
         const i = Number(chip.dataset.i);
         chip.querySelector('.del').addEventListener('click', () => apply(d, (day) => ({ ...day, ranges: day.ranges.filter((_, j) => j !== i) })));
         const update = () => apply(d, (day) => {
-          const from = chip.querySelector('.from').value || '00:00';
-          let to = chip.querySelector('.to').value || '23:59';
-          if (to === '23:59') to = '24:00';
+          const from = chip.querySelector('.from').dataset.value;
+          const to = chip.querySelector('.to').dataset.value;
           const ranges = day.ranges.map((r, j) => (j === i ? [from, to] : r));
           return { ...day, ranges };
         });
-        chip.querySelector('.from').addEventListener('change', update);
-        chip.querySelector('.to').addEventListener('change', update);
+        for (const [cls, title, isEnd] of [['.from', 'Allowed from', false], ['.to', 'Allowed until', true]]) {
+          const button = chip.querySelector(cls);
+          button.addEventListener('click', async () => {
+            const value = await pickTime(button.dataset.value, { title, isEnd });
+            if (value == null || value === button.dataset.value) return;
+            button.dataset.value = value;
+            update();
+          });
+        }
       });
     });
     section.querySelector('#discard')?.addEventListener('click', () => {

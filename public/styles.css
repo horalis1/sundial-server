@@ -279,6 +279,19 @@ label.field input, label.field select { font-weight: 400; }
 .range-chip input[type=time] { height: 28px; border: 0; background: transparent; padding: 0 2px; width: 108px; }
 .range-chip .btn.icon { width: 26px; height: 26px; border: 0; background: transparent; border-radius: 13px; }
 .range-chip .btn.icon:hover { background: var(--hover); }
+.time-btn { height: 30px; padding: 0 10px; border: 0; border-radius: 15px; background: transparent; color: var(--text); font: inherit; cursor: pointer; font-variant-numeric: tabular-nums; }
+.time-btn:hover { background: var(--hover); }
+dialog.time-dialog { width: min(360px, calc(100vw - 32px)); }
+.wheels { position: relative; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; height: 200px; }
+.wheels::before { content: ""; position: absolute; left: 0; right: 0; top: 80px; height: 40px; border-radius: 8px; background: var(--accent-soft); pointer-events: none; }
+.wheel { position: relative; height: 200px; overflow-y: scroll; scroll-snap-type: y mandatory; scrollbar-width: none; overscroll-behavior: contain; outline: none;
+  -webkit-mask-image: linear-gradient(transparent, #000 30%, #000 70%, transparent); mask-image: linear-gradient(transparent, #000 30%, #000 70%, transparent); }
+.wheel::-webkit-scrollbar { display: none; }
+.wheel:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); border-radius: 8px; }
+.wheel-pad { height: 80px; }
+.wheel-item { height: 40px; display: grid; place-items: center; scroll-snap-align: center; font-size: 20px; color: var(--text-3); cursor: pointer; user-select: none; font-variant-numeric: tabular-nums; }
+.wheel-item.on { color: var(--text); font-weight: 600; }
+.wheel-note { min-height: 16px; text-align: center; margin: 0; }
 @media (max-width: 760px) { .sched-row { grid-template-columns: 1fr; gap: 8px; padding: 16px; } }
 
 .savebar {
