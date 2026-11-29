@@ -287,7 +287,7 @@ export function parentRoutes(router) {
     const date = localParts(new Date(), child.timezone).date;
     const rows = await many(`select c.seq, c.minutes, c.created_at, c.used_at, d.name as used_device from unlock_codes c
        left join devices d on d.id = c.used_device where c.child_id = $1 and c.date = $2 order by c.seq`, [child.id, date]);
-    res.json({ date, codes: rows.map((r) => codeDto(child, date, r)) });
+    res.json({ date, choices: CODE_MINUTES, codes: rows.map((r) => codeDto(child, date, r)) });
   }));
 
   router.post('/children/:id/codes', wrap(async (req, res) => {

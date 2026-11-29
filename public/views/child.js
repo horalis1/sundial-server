@@ -7,6 +7,7 @@ import {
 import { COLORS, statusLine, timeLeft, weekChart } from './common.js';
 import { deviceList, pairDialog } from './devices.js';
 import { amountPickerHtml, bindAmountPicker, rememberRecentAmounts } from './amount-picker.js';
+import { unlockCodeDialog } from './unlock-codes.js';
 
 const TABS = [
   ['screen', 'Screen time'],
@@ -29,6 +30,7 @@ export async function renderChild(main, id, tab) {
       <div class="left-today"><span class="muted">${child.status.limitMin == null || !child.enabled ? 'Used today' : 'Left today'}</span><b>${left.big}</b></div>
       <div class="head-actions">
         <button class="btn primary" id="add-time">Add time</button>
+        <button class="btn" id="unlock-code">Unlock code</button>
         <button class="btn" id="pause">${child.enabled ? 'Pause limits' : 'Turn limits back on'}</button>
       </div>
     </div>
@@ -36,6 +38,7 @@ export async function renderChild(main, id, tab) {
     <section id="tab"></section>`;
 
   main.querySelector('#add-time').addEventListener('click', () => addTimeDialog(child));
+  main.querySelector('#unlock-code').addEventListener('click', () => unlockCodeDialog(child).catch((err) => toast(err.message, { error: true })));
   main.querySelector('#pause').addEventListener('click', async (e) => {
     e.target.disabled = true;
     try {

@@ -1,7 +1,9 @@
 import { api, applyAppearance, esc, toast, state } from '../app.js';
+import { renderNotifications } from './notifications.js';
 
 const SECTIONS = [
   ['appearance', 'Appearance'],
+  ['notifications', 'Notifications'],
   ['pin', 'Parent PIN'],
   ['account', 'Account'],
 ];
@@ -109,7 +111,10 @@ export async function renderSettings(main, section = 'appearance') {
   const me = await api('/me');
   state.me = me;
   if (!SECTIONS.some(([key]) => key === section)) section = 'appearance';
-  const body = section === 'pin' ? pinSection(me) : section === 'account' ? accountSection(me) : appearanceSection(me);
+  const body = section === 'pin' ? pinSection(me)
+    : section === 'account' ? accountSection(me)
+      : section === 'notifications' ? '<div id="notifications"><div class="spinner"></div></div>'
+        : appearanceSection(me);
   main.innerHTML = `
     <div class="page-head"><div class="grow"><h1>Settings</h1></div></div>
     <div class="settings-layout">
@@ -117,6 +122,8 @@ export async function renderSettings(main, section = 'appearance') {
       <div>${body}</div>
     </div>`;
 
+  const notificationsEl = main.querySelector('#notifications');
+  if (notificationsEl) renderNotifications(notificationsEl).catch((err) => { notificationsEl.innerHTML = `<p class="error">${esc(err.message)}</p>`; });
   main.querySelectorAll('input[name="theme"]').forEach((input) => input.addEventListener('change', () => saveAppearance(main, me, { theme: input.value })));
   main.querySelectorAll('[data-accent]').forEach((button) => button.addEventListener('click', () => saveAppearance(main, me, { accent: button.dataset.accent })));
   main.querySelector('#picker')?.addEventListener('change', (e) => saveAppearance(main, me, { accent: e.target.value.toUpperCase() }));

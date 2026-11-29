@@ -288,6 +288,14 @@ label.field input, label.field select { font-weight: 400; }
   border: 1px solid var(--rule-strong); background: var(--surface); color: var(--text); font: 14px var(--font); cursor: pointer;
 }
 .chip:hover { background: var(--hover); }
+#code-minutes { display: flex; flex-wrap: wrap; gap: 8px; }
+.code-box { text-align: center; padding: 18px 12px; border-radius: var(--radius); background: var(--accent-soft); }
+.code-big { font: 700 40px/1.1 var(--font-display); letter-spacing: 4px; font-variant-numeric: tabular-nums; user-select: all; }
+.code-list { display: flex; flex-direction: column; }
+.code-row { display: flex; align-items: center; gap: 14px; padding: 8px 0; border-bottom: 1px solid var(--rule); }
+.code-row:last-child { border-bottom: 0; }
+.code-small { font-weight: 600; letter-spacing: 1px; font-variant-numeric: tabular-nums; min-width: 92px; }
+.code-row.used .code-small { color: var(--text-3); text-decoration: line-through; }
 .chip.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .chip-note { font-size: 11px; opacity: .75; }
 .custom-amount { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
