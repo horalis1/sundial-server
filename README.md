@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/banner.png" alt="Sundial" width="600"></p>
+
 # Sundial Server
 
 The Sundial server is the parent website and the API that children's PCs talk to. Parents use it to set screen time schedules and app limits, and to answer requests for more time. The Windows app that enforces the limits lives in the [sundial-client](https://github.com/horalis1/sundial-client) repository.
