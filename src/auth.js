@@ -114,9 +114,9 @@ export function authRoutes(router) {
   });
 
   router.get('/me', requireParent, async (req, res) => {
-    const p = await one('select id, email, pin_hash is not null as has_pin, recent_minutes, theme, accent from parents where id = $1', [req.parentId]);
+    const p = await one('select id, email, pin_hash is not null as has_pin, recent_minutes, theme, accent, weekly_report from parents where id = $1', [req.parentId]);
     if (!p) return res.status(401).json({ error: 'Please sign in.' });
-    res.json({ id: p.id, email: p.email, hasPin: p.has_pin, recentMinutes: parseJson(p.recent_minutes, []), theme: p.theme, accent: p.accent });
+    res.json({ id: p.id, email: p.email, hasPin: p.has_pin, recentMinutes: parseJson(p.recent_minutes, []), theme: p.theme, accent: p.accent, weeklyReport: p.weekly_report });
   });
 
   router.post('/me/password', requireParent, async (req, res) => {

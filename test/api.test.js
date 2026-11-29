@@ -10,6 +10,7 @@ delete process.env.DATABASE_URL;
 const { createApp } = await import('../src/index.js');
 const { flush } = await import('../src/cache.js');
 const { many } = await import('../src/db.js');
+const { mondayOf, sendDueReports, shiftDate } = await import('../src/report.js');
 
 let server;
 let base;
@@ -254,6 +255,65 @@ test('push: subscriptions are checked, requests notify the parent, gone endpoint
     assert.equal(r.status, 200);
     r = await call('/push/test', { method: 'POST', body: {} });
     assert.equal(r.status, 400);
+  } finally {
+    pushService.close();
+  }
+});
+
+test('weeks start on Monday', () => {
+  assert.equal(mondayOf('2026-11-29'), '2026-11-23');
+  assert.equal(mondayOf('2026-11-23'), '2026-11-23');
+  assert.equal(mondayOf('2026-11-24'), '2026-11-23');
+  assert.equal(shiftDate('2026-12-31', 1), '2027-01-01');
+});
+
+test('the weekly report adds up each child’s week', async () => {
+  let r = await call('/report');
+  assert.equal(r.status, 200);
+  assert.equal(r.data.isCurrent, true);
+  assert.equal(r.data.nextWeek, null);
+  assert.equal(r.data.weekEnd, shiftDate(r.data.weekStart, 6));
+  const ava = r.data.children.find((c) => c.name === 'Ava');
+  assert.equal(ava.days.length, 7);
+  assert.equal(ava.days[0].weekday, 1);
+  assert.equal(ava.totalSec, ava.days.reduce((n, d) => n + d.usedSec, 0));
+  assert.ok(ava.totalSec > 0);
+  assert.ok(ava.requests.asked >= 1);
+  assert.ok(ava.codes.used >= 1);
+  assert.ok(Array.isArray(ava.topApps));
+
+  r = await call(`/report?week=${r.data.previousWeek}`);
+  assert.equal(r.data.isCurrent, false);
+  assert.ok(r.data.nextWeek);
+  assert.equal(r.data.children[0].totalSec, 0);
+
+  r = await call('/report?week=2999-01-01');
+  assert.equal(r.data.isCurrent, true);
+});
+
+test('the weekly report notification goes out once, on Sunday evening', async () => {
+  const received = [];
+  const pushService = http.createServer((req, res) => {
+    req.resume();
+    req.on('end', () => { received.push(req.url); res.writeHead(201).end(); });
+  });
+  await new Promise((resolve) => { pushService.listen(0, '127.0.0.1', resolve); });
+  try {
+    const keys = { p256dh: createECDH('prime256v1').generateKeys().toString('base64url'), auth: randomBytes(16).toString('base64url') };
+    await call('/push/subscribe', { method: 'POST', body: { label: 'report', subscription: { endpoint: `http://127.0.0.1:${pushService.address().port}/report`, keys } } });
+
+    assert.equal(await sendDueReports(new Date('2026-11-25T19:30:00Z')), 0);
+    assert.equal(await sendDueReports(new Date('2026-11-29T18:30:00Z')), 0);
+    assert.equal(await sendDueReports(new Date('2026-11-29T19:30:00Z')), 1);
+    assert.equal(await sendDueReports(new Date('2026-11-29T20:30:00Z')), 0);
+    assert.deepEqual(received, ['/report']);
+
+    let r = await call('/settings/report', { method: 'PUT', body: { weekly: false } });
+    assert.equal(r.status, 200);
+    assert.equal((await call('/me')).data.weeklyReport, false);
+    assert.equal(await sendDueReports(new Date('2026-12-06T19:30:00Z')), 0);
+    r = await call('/settings/report', { method: 'PUT', body: { weekly: true } });
+    assert.equal(await sendDueReports(new Date('2026-12-07T09:00:00Z')), 1);
   } finally {
     pushService.close();
   }

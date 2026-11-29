@@ -8,6 +8,7 @@ import { flush, startFlushTimer } from './cache.js';
 import { parentRoutes } from './routes/parent.js';
 import { deviceRoutes } from './routes/device.js';
 import { pushRoutes } from './routes/push.js';
+import { startReportTimer } from './report.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const sharedDir = dirname(createRequire(import.meta.url).resolve('@sundial/shared'));
@@ -62,6 +63,7 @@ const startedDirectly = process.argv[1] && fileURLToPath(import.meta.url) === pr
 if (startedDirectly) {
   const { app, dbKind } = await createApp();
   startFlushTimer();
+  startReportTimer();
   const server = app.listen(PORT, () => console.log(`Sundial server listening on port ${PORT} (database: ${dbKind})`));
   const shutdown = async () => {
     server.close();

@@ -1,6 +1,7 @@
 import { randomInt, randomUUID } from 'node:crypto';
 import { computeStatus, defaultSchedule, localParts, isSystemApp, parseHM } from '@sundial/shared';
 import { hashPin, isValidPin } from '@sundial/shared/pin.js';
+import { familyReport } from '../report.js';
 import {
   CODE_MINUTES, CODES_PER_DAY, formatCode, newUnlockSecret, unlockCode,
 } from '@sundial/shared/unlock-code.js';
@@ -149,7 +150,17 @@ async function rememberAmount(parentId, minutes) {
 }
 
 export function parentRoutes(router) {
-  router.use(['/family', '/children', '/requests', '/devices', '/settings'], requireParent);
+  router.use(['/family', '/children', '/requests', '/devices', '/settings', '/report'], requireParent);
+
+  router.get('/report', wrap(async (req, res) => {
+    res.json(await familyReport(req.parentId, String(req.query.week || '')));
+  }));
+
+  router.put('/settings/report', wrap(async (req, res) => {
+    if (typeof req.body?.weekly !== 'boolean') throw new HttpError(400, 'Expected weekly: true or false.');
+    await query('update parents set weekly_report = $1 where id = $2', [req.body.weekly, req.parentId]);
+    res.json({ weekly: req.body.weekly });
+  }));
 
   router.get('/family', wrap(async (req, res) => {
     const children = await many('select * from children where parent_id = $1 order by created_at', [req.parentId]);

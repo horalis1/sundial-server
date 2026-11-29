@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { localParts } from '@sundial/shared';
 import { notifyCodeUsed, notifyRequest } from './push.js';
+import { checkWeeklyReports } from '../report.js';
 import { hashToken, newDeviceToken } from '../auth.js';
 import { one, query } from '../db.js';
 import {
@@ -52,6 +53,7 @@ export function deviceRoutes(router) {
     const date = DATE_RE.test(b.date) ? b.date : localParts(new Date(), bundle.child.timezone).date;
     if (b.usageDelta) await addUsage(d.child_id, date, b.usageDelta);
 
+    checkWeeklyReports();
     const usedNow = [];
     const reportedCodes = [];
     for (const use of Array.isArray(b.codeUses) ? b.codeUses.slice(0, 20) : []) {
