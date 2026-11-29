@@ -318,3 +318,37 @@ test('the weekly report notification goes out once, on Sunday evening', async ()
     pushService.close();
   }
 });
+
+test('app hours: saved per app, sent to PCs, kept when the limit is removed, cleared with null', async () => {
+  const childId = (await call('/family')).data.children[0].id;
+  const hours = Array.from({ length: 7 }, (_, d) => (d === 0 ? [] : [['16:00', '18:00']]));
+
+  let r = await call(`/children/${childId}/apps/minecraft-launcher/hours`, { method: 'PUT', body: { hours } });
+  assert.equal(r.status, 200);
+  r = await call(`/children/${childId}/apps/minecraft-launcher/hours`, { method: 'PUT', body: { hours: hours.slice(1) } });
+  assert.equal(r.status, 400);
+  r = await call(`/children/${childId}/apps/minecraft-launcher/hours`, { method: 'PUT', body: { hours: [[['18:00', '16:00']], [], [], [], [], [], []] } });
+  assert.equal(r.status, 400);
+  r = await call(`/children/${childId}/apps/a%2Fb/hours`, { method: 'PUT', body: { hours } });
+  assert.equal(r.status, 400);
+
+  let apps = (await call(`/children/${childId}/apps`)).data.apps;
+  let app = apps.find((a) => a.key === 'minecraft-launcher');
+  assert.deepEqual(app.rule.hours, hours);
+  assert.equal(app.rule.mode, 'none');
+
+  const token = await pairNewDevice(childId, 'Hours-PC');
+  const sync = await call('/device/sync', { method: 'POST', token, body: {} });
+  assert.deepEqual(sync.data.rules.apps['minecraft-launcher'].hours, hours);
+
+  r = await call(`/children/${childId}/apps/minecraft-launcher`, { method: 'PUT', body: { mode: 'limit', limit: 60 } });
+  assert.equal(r.status, 200);
+  r = await call(`/children/${childId}/apps/minecraft-launcher`, { method: 'PUT', body: { mode: 'none' } });
+  app = (await call(`/children/${childId}/apps`)).data.apps.find((a) => a.key === 'minecraft-launcher');
+  assert.deepEqual(app.rule.hours, hours);
+
+  r = await call(`/children/${childId}/apps/minecraft-launcher/hours`, { method: 'PUT', body: { hours: null } });
+  assert.equal(r.status, 200);
+  apps = (await call(`/children/${childId}/apps`)).data.apps;
+  assert.equal(apps.find((a) => a.key === 'minecraft-launcher')?.rule ?? null, null);
+});

@@ -140,3 +140,54 @@ test('PIN hashing round-trips', () => {
   assert.equal(verifyPin('000000', h), false);
   assert.equal(verifyPin('1', null), false);
 });
+
+test('app hours: allowed only inside today’s ranges, with time left until the window ends', () => {
+  const hours = [[], [['16:00', '18:00']], [['16:00', '18:00']], [], [], [], [['10:00', '12:00'], ['15:00', '17:00']]];
+  const rules = { enabled: true, schedule: [], apps: { 'minecraft.exe': { name: 'Minecraft', mode: 'none', hours } } };
+  const usage = (date) => ({ date, total: 0, apps: {} });
+  const at = (iso) => new Date(iso);
+
+  let s = computeStatus({ rules, usage: usage('2026-11-30'), now: at('2026-11-30T17:30:00Z'), timeZone: 'UTC' });
+  assert.equal(s.apps['minecraft.exe'].blocked, false);
+  assert.equal(s.apps['minecraft.exe'].remainingSec, 30 * 60);
+
+  s = computeStatus({ rules, usage: usage('2026-11-30'), now: at('2026-11-30T15:00:00Z'), timeZone: 'UTC' });
+  assert.equal(s.apps['minecraft.exe'].blocked, true);
+  assert.equal(s.apps['minecraft.exe'].reason, 'hours');
+  assert.equal(s.apps['minecraft.exe'].nextAllowedAt, at('2026-11-30T16:00:00Z').getTime());
+
+  s = computeStatus({ rules, usage: usage('2026-11-30'), now: at('2026-11-30T18:00:00Z'), timeZone: 'UTC' });
+  assert.equal(s.apps['minecraft.exe'].blocked, true);
+  assert.equal(s.apps['minecraft.exe'].nextAllowedAt, null);
+
+  s = computeStatus({ rules, usage: usage('2026-12-05'), now: at('2026-12-05T13:00:00Z'), timeZone: 'UTC' });
+  assert.equal(s.apps['minecraft.exe'].blocked, true);
+  assert.equal(s.apps['minecraft.exe'].nextAllowedAt, at('2026-12-05T15:00:00Z').getTime());
+
+  s = computeStatus({ rules, usage: usage('2026-11-29'), now: at('2026-11-29T12:00:00Z'), timeZone: 'UTC' });
+  assert.equal(s.apps['minecraft.exe'].blocked, true);
+});
+
+test('app hours combine with a daily app limit, and extra app time overrides them', () => {
+  const hours = Array.from({ length: 7 }, () => [['16:00', '18:00']]);
+  const rules = {
+    enabled: true,
+    schedule: [],
+    apps: { 'roblox.exe': { name: 'Roblox', mode: 'limit', limit: 60, hours } },
+    extensions: [],
+  };
+  const now = new Date('2026-11-30T17:45:00Z');
+  let s = computeStatus({ rules, usage: { date: '2026-11-30', total: 0, apps: { 'roblox.exe': 600 } }, now, timeZone: 'UTC' });
+  assert.equal(s.apps['roblox.exe'].remainingSec, 15 * 60);
+
+  const early = new Date('2026-11-30T09:00:00Z');
+  s = computeStatus({ rules, usage: { date: '2026-11-30', total: 0, apps: {} }, now: early, timeZone: 'UTC' });
+  assert.equal(s.apps['roblox.exe'].reason, 'hours');
+
+  rules.extensions = [{ kind: 'app', appKey: 'roblox.exe', minutes: 30, date: '2026-11-30' }];
+  s = computeStatus({ rules, usage: { date: '2026-11-30', total: 0, apps: {} }, now: early, timeZone: 'UTC' });
+  assert.equal(s.apps['roblox.exe'].blocked, false);
+
+  s = computeStatus({ rules, usage: { date: '2026-11-30', total: 0, apps: {} }, now: early, timeZone: 'UTC', overrideUntil: early.getTime() + 60000 });
+  assert.equal(s.apps['roblox.exe'].blocked, false);
+});

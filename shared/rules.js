@@ -182,6 +182,21 @@ export function computeStatus({ rules, usage, now = new Date(), timeZone, overri
         s.reason = 'limit';
       }
     }
+    const hours = Array.isArray(rule.hours) && rule.hours.length === 7 ? rule.hours[p.weekday] || [] : null;
+    if (hours && rule.mode !== 'blocked' && !s.blocked && appExt === 0) {
+      const window = hours.map(([a, b]) => [parseHM(a), parseHM(b)]).find(([a, b]) => a <= p.minutes && p.minutes < b);
+      s.hours = hours;
+      if (!window) {
+        s.blocked = true;
+        s.reason = 'hours';
+        s.remainingSec = 0;
+        const later = hours.map(([a]) => parseHM(a)).filter((a) => a > p.minutes).sort((a, b) => a - b)[0];
+        s.nextAllowedAt = later == null ? null : dayStartMs + later * 60000;
+      } else {
+        const windowLeft = (window[1] - p.minutes) * 60;
+        s.remainingSec = s.remainingSec == null ? windowLeft : Math.min(s.remainingSec, windowLeft);
+      }
+    }
     if (!enabled || overridden) s.blocked = false;
     apps[key] = s;
   }

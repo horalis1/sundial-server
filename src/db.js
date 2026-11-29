@@ -101,6 +101,7 @@ alter table parents add column if not exists theme text not null default 'system
 alter table parents add column if not exists accent text not null default '#2457C5';
 alter table children add column if not exists unlock_secret text;
 alter table parents add column if not exists weekly_report boolean not null default true;
+alter table app_rules add column if not exists hours jsonb;
 create table if not exists push_subscriptions (
   endpoint text primary key,
   parent_id text not null references parents(id) on delete cascade,

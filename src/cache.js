@@ -67,7 +67,7 @@ async function loadBundle(childId) {
   if (!child) return null;
   const [sched, apps, exts, reqs, seen, parent, codes] = await Promise.all([
     many('select weekday, daily_limit_min, ranges from schedules where child_id = $1 order by weekday', [childId]),
-    many('select app_key, display_name, mode, daily_limit_min from app_rules where child_id = $1', [childId]),
+    many('select app_key, display_name, mode, daily_limit_min, hours from app_rules where child_id = $1', [childId]),
     many("select kind, app_key, minutes, date, granted_at from extensions where child_id = $1 and granted_at > now() - interval '3 days'", [childId]),
     many("select * from time_requests where child_id = $1 and created_at > now() - interval '2 days' order by created_at desc", [childId]),
     many('select app_key from seen_apps where child_id = $1', [childId]),
@@ -85,7 +85,7 @@ async function loadBundle(childId) {
     rules: {
       enabled: child.enabled,
       schedule,
-      apps: Object.fromEntries(apps.map((a) => [a.app_key, { name: a.display_name || a.app_key, mode: a.mode, limit: a.daily_limit_min }])),
+      apps: Object.fromEntries(apps.map((a) => [a.app_key, { name: a.display_name || a.app_key, mode: a.mode, limit: a.daily_limit_min, hours: parseJson(a.hours, null) }])),
       extensions: exts.map((e) => ({ kind: e.kind, appKey: e.app_key, minutes: e.minutes, date: e.date, grantedAt: new Date(e.granted_at).getTime() })),
     },
     requests: reqs.map(requestDto),

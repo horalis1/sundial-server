@@ -118,9 +118,18 @@ async function childSummary(child) {
   };
 }
 
+const MAX_RANGES_PER_DAY = 8;
+const APP_KEY_RE = /^[^\\/\s][^\\/]{0,127}$/;
+
+function appKeyFrom(req) {
+  const key = String(req.params.key || '').toLowerCase().slice(0, 128);
+  if (!APP_KEY_RE.test(key)) throw new HttpError(400, 'Apps are identified by their program name, like minecraft.exe.');
+  return key;
+}
+
 function cleanRanges(ranges) {
   if (!Array.isArray(ranges)) throw new HttpError(400, 'Invalid time ranges.');
-  if (ranges.length > 4) throw new HttpError(400, 'Use at most 4 time ranges per day.');
+  if (ranges.length > MAX_RANGES_PER_DAY) throw new HttpError(400, `Use at most ${MAX_RANGES_PER_DAY} time ranges per day.`);
   const hm = /^([01]\d|2[0-3]):[0-5]\d$|^24:00$/;
   const out = ranges.map((r) => {
     if (!Array.isArray(r) || !hm.test(r[0]) || !hm.test(r[1])) throw new HttpError(400, 'Times must look like 07:30.');
@@ -260,11 +269,11 @@ export function parentRoutes(router) {
 
   router.put('/children/:id/apps/:key', wrap(async (req, res) => {
     const child = await ownChild(req);
-    const key = String(req.params.key).toLowerCase().slice(0, 128);
-    if (!/\.exe$/.test(key)) throw new HttpError(400, 'Apps are identified by their .exe name, like minecraft.exe.');
+    const key = appKeyFrom(req);
     const mode = req.body?.mode;
     if (mode === 'none') {
-      await query('delete from app_rules where child_id = $1 and app_key = $2', [child.id, key]);
+      await query("update app_rules set mode = 'none', daily_limit_min = null where child_id = $1 and app_key = $2 and hours is not null", [child.id, key]);
+      await query('delete from app_rules where child_id = $1 and app_key = $2 and hours is null', [child.id, key]);
     } else {
       if (!['limit', 'blocked', 'always'].includes(mode)) throw new HttpError(400, 'Unknown app setting.');
       const limit = mode === 'limit' ? cleanMinutes(req.body?.limit) : null;
@@ -322,6 +331,31 @@ export function parentRoutes(router) {
       if (row) return res.json({ date, code: codeDto({ ...child, unlock_secret: secret }, date, row) });
     }
     throw new HttpError(409, 'Please try again.');
+  }));
+
+  router.put('/children/:id/apps/:key/hours', wrap(async (req, res) => {
+    const child = await ownChild(req);
+    const key = appKeyFrom(req);
+    const raw = req.body?.hours;
+    let hours = null;
+    if (raw !== null) {
+      if (!Array.isArray(raw) || raw.length !== 7) throw new HttpError(400, 'Send allowed hours for all 7 days, or null for any time.');
+      hours = raw.map((ranges) => cleanRanges(ranges || []));
+    }
+    if (hours) {
+      const seen = await one('select display_name from seen_apps where child_id = $1 and app_key = $2', [child.id, key]);
+      const name = String(req.body?.name || seen?.display_name || key).slice(0, 80);
+      await query(
+        `insert into app_rules (child_id, app_key, display_name, mode, hours) values ($1, $2, $3, 'none', $4)
+         on conflict (child_id, app_key) do update set hours = excluded.hours`,
+        [child.id, key, name, JSON.stringify(hours)],
+      );
+    } else {
+      await query('update app_rules set hours = null where child_id = $1 and app_key = $2', [child.id, key]);
+      await query("delete from app_rules where child_id = $1 and app_key = $2 and mode = 'none'", [child.id, key]);
+    }
+    invalidateChild(child.id);
+    res.json({ hours });
   }));
 
   router.get('/requests', wrap(async (req, res) => {
