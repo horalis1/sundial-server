@@ -7,6 +7,7 @@ import { initAuth, authRoutes } from './auth.js';
 import { flush, startFlushTimer } from './cache.js';
 import { parentRoutes } from './routes/parent.js';
 import { deviceRoutes } from './routes/device.js';
+import { pushRoutes } from './routes/push.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const sharedDir = dirname(createRequire(import.meta.url).resolve('@sundial/shared'));
@@ -34,6 +35,7 @@ export async function createApp() {
   authRoutes(api);
   deviceRoutes(api);
   parentRoutes(api);
+  pushRoutes(api);
   api.use((req, res) => res.status(404).json({ error: 'Not found.' }));
   app.use('/api', api);
 

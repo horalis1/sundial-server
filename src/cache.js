@@ -63,15 +63,16 @@ export function invalidateChild(childId) {
 }
 
 async function loadBundle(childId) {
-  const child = await one('select id, parent_id, name, color, timezone, enabled from children where id = $1', [childId]);
+  const child = await one('select id, parent_id, name, color, timezone, enabled, unlock_secret from children where id = $1', [childId]);
   if (!child) return null;
-  const [sched, apps, exts, reqs, seen, parent] = await Promise.all([
+  const [sched, apps, exts, reqs, seen, parent, codes] = await Promise.all([
     many('select weekday, daily_limit_min, ranges from schedules where child_id = $1 order by weekday', [childId]),
     many('select app_key, display_name, mode, daily_limit_min from app_rules where child_id = $1', [childId]),
     many("select kind, app_key, minutes, date, granted_at from extensions where child_id = $1 and granted_at > now() - interval '3 days'", [childId]),
     many("select * from time_requests where child_id = $1 and created_at > now() - interval '2 days' order by created_at desc", [childId]),
     many('select app_key from seen_apps where child_id = $1', [childId]),
     one('select pin_hash from parents where id = $1', [child.parent_id]),
+    many("select date, seq from unlock_codes where child_id = $1 and used_at is not null and created_at > now() - interval '2 days'", [childId]),
   ]);
   const schedule = [];
   for (let d = 0; d < 7; d++) {
@@ -89,6 +90,8 @@ async function loadBundle(childId) {
     },
     requests: reqs.map(requestDto),
     seenApps: new Set(seen.map((s) => s.app_key)),
+    unlockSecret: child.unlock_secret || null,
+    usedCodes: codes.map((c) => `${c.date}:${c.seq}`),
   };
 }
 

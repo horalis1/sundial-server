@@ -1,7 +1,11 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
+import { createECDH, randomBytes } from 'node:crypto';
+import http from 'node:http';
+import { findUnlockCode } from '@sundial/shared/unlock-code.js';
 
 process.env.PGLITE_DIR = 'memory://';
+process.env.SUNDIAL_ALLOW_LOCAL_PUSH = '1';
 delete process.env.DATABASE_URL;
 const { createApp } = await import('../src/index.js');
 const { flush } = await import('../src/cache.js');
@@ -156,4 +160,101 @@ test('family summaries include 7 days of history and top apps', async () => {
   assert.ok(child.history.every((d) => d.weekday >= 0 && d.weekday <= 6));
   assert.equal(child.topApps[0].key, 'minecraft.exe');
   assert.equal(child.topApps[0].name, 'Minecraft');
+});
+
+async function pairNewDevice(childId, name) {
+  const { data } = await call(`/children/${childId}/pair`, { method: 'POST', body: {} });
+  const paired = await call('/device/pair', { method: 'POST', body: { code: data.code, name, version: '0.2.2' } });
+  return paired.data.token;
+}
+
+test('one-time unlock codes: made on the website, checked on the PC, used once', async () => {
+  const childId = (await call('/family')).data.children[0].id;
+  let r = await call(`/children/${childId}/codes`, { method: 'POST', body: { minutes: 25 } });
+  assert.equal(r.status, 400);
+
+  r = await call(`/children/${childId}/codes`, { method: 'POST', body: { minutes: 30 } });
+  assert.equal(r.status, 200);
+  const { date, code } = r.data;
+  assert.match(code.code, /^\d{4} \d{4}$/);
+  assert.equal(code.usedAt, null);
+
+  const token = await pairNewDevice(childId, 'Code-PC');
+  let sync = await call('/device/sync', { method: 'POST', token, body: { date } });
+  assert.match(sync.data.unlockSecret, /^[0-9a-f]{64}$/);
+  assert.deepEqual(findUnlockCode(sync.data.unlockSecret, date, code.code), { seq: code.seq, minutes: 30 });
+  assert.ok(!sync.data.usedCodes.includes(`${date}:${code.seq}`));
+
+  const second = await call(`/children/${childId}/codes`, { method: 'POST', body: { minutes: 60 } });
+  assert.equal(second.data.code.seq, code.seq + 1);
+  assert.notEqual(second.data.code.code, code.code);
+
+  sync = await call('/device/sync', { method: 'POST', token, body: { date, codeUses: [{ date, seq: code.seq, at: Date.now() }] } });
+  assert.ok(sync.data.usedCodes.includes(`${date}:${code.seq}`));
+  assert.ok(!sync.data.usedCodes.includes(`${date}:${second.data.code.seq}`));
+
+  const list = await call(`/children/${childId}/codes`);
+  const used = list.data.codes.find((c) => c.seq === code.seq);
+  assert.ok(used.usedAt);
+  assert.equal(used.usedDevice, 'Code-PC');
+  assert.equal(list.data.codes.find((c) => c.seq === second.data.code.seq).usedAt, null);
+});
+
+test('push: subscriptions are checked, requests notify the parent, gone endpoints are removed', async () => {
+  const received = [];
+  const pushService = http.createServer((req, res) => {
+    let size = 0;
+    req.on('data', (chunk) => { size += chunk.length; });
+    req.on('end', () => {
+      received.push({ path: req.url, headers: req.headers, size });
+      res.writeHead(req.url.includes('gone') ? 410 : 201).end();
+    });
+  });
+  await new Promise((resolve) => { pushService.listen(0, '127.0.0.1', resolve); });
+  const port = pushService.address().port;
+  const keys = () => ({ p256dh: createECDH('prime256v1').generateKeys().toString('base64url'), auth: randomBytes(16).toString('base64url') });
+
+  try {
+    let r = await call('/push');
+    assert.equal(r.status, 200);
+    assert.ok(r.data.publicKey.length > 40);
+    assert.deepEqual(r.data.devices, []);
+
+    r = await call('/push/subscribe', { method: 'POST', body: { subscription: { endpoint: 'https://evil.example.com/x', keys: keys() } } });
+    assert.equal(r.status, 400);
+    r = await call('/push/subscribe', { method: 'POST', body: { subscription: { endpoint: 'http://10.0.0.5/x', keys: keys() } } });
+    assert.equal(r.status, 400);
+
+    for (const name of ['phone', 'gone']) {
+      r = await call('/push/subscribe', { method: 'POST', body: { label: name, subscription: { endpoint: `http://127.0.0.1:${port}/${name}`, keys: keys() } } });
+      assert.equal(r.status, 200);
+    }
+    assert.equal((await call('/push')).data.devices.length, 2);
+
+    const childId = (await call('/family')).data.children[0].id;
+    const token = await pairNewDevice(childId, 'Push-PC');
+    r = await call('/device/requests', { method: 'POST', token, body: { kind: 'screen', minutes: 30, message: 'Homework' } });
+    assert.equal(r.status, 200);
+
+    for (let i = 0; i < 50 && received.length < 2; i++) await new Promise((resolve) => { setTimeout(resolve, 100); });
+    const phone = received.find((p) => p.path === '/phone');
+    assert.ok(phone, 'the phone got no push');
+    assert.match(phone.headers.authorization, /^vapid t=/);
+    assert.equal(phone.headers['content-encoding'], 'aes128gcm');
+    assert.equal(phone.headers.urgency, 'high');
+    assert.ok(phone.size > 0);
+
+    for (let i = 0; i < 50 && (await call('/push')).data.devices.length > 1; i++) await new Promise((resolve) => { setTimeout(resolve, 100); });
+    assert.deepEqual((await call('/push')).data.devices.map((d) => d.label), ['phone']);
+
+    r = await call('/push/test', { method: 'POST', body: {} });
+    assert.equal(r.data.sent, 1);
+
+    r = await call('/push/unsubscribe', { method: 'POST', body: { endpoint: `http://127.0.0.1:${port}/phone` } });
+    assert.equal(r.status, 200);
+    r = await call('/push/test', { method: 'POST', body: {} });
+    assert.equal(r.status, 400);
+  } finally {
+    pushService.close();
+  }
 });

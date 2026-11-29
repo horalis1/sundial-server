@@ -99,6 +99,26 @@ create table if not exists kv (
 alter table parents add column if not exists recent_minutes jsonb not null default '[]'::jsonb;
 alter table parents add column if not exists theme text not null default 'system';
 alter table parents add column if not exists accent text not null default '#2457C5';
+alter table children add column if not exists unlock_secret text;
+create table if not exists push_subscriptions (
+  endpoint text primary key,
+  parent_id text not null references parents(id) on delete cascade,
+  p256dh text not null,
+  auth text not null,
+  label text,
+  created_at timestamptz not null default now()
+);
+create index if not exists push_subscriptions_parent on push_subscriptions (parent_id);
+create table if not exists unlock_codes (
+  child_id text not null references children(id) on delete cascade,
+  date text not null,
+  seq int not null,
+  minutes int not null,
+  created_at timestamptz not null default now(),
+  used_at timestamptz,
+  used_device text,
+  primary key (child_id, date, seq)
+);
 `;
 
 export async function initDb() {
@@ -155,6 +175,11 @@ export async function closeDb() {
 export async function kvGet(key) {
   const row = await one('select value from kv where key = $1', [key]);
   return row ? row.value : null;
+}
+
+export async function kvSetIfMissing(key, value) {
+  await query('insert into kv (key, value) values ($1, $2) on conflict (key) do nothing', [key, value]);
+  return kvGet(key);
 }
 
 export async function kvSet(key, value) {

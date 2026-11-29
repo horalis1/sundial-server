@@ -7,7 +7,8 @@
   "exports": {
     ".": "./rules.js",
     "./rules.js": "./rules.js",
-    "./pin.js": "./pin.js"
+    "./pin.js": "./pin.js",
+    "./unlock-code.js": "./unlock-code.js"
   },
   "scripts": {
     "test": "node --test \"test/*.test.js\""

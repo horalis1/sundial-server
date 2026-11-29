@@ -1,6 +1,9 @@
 import { randomInt, randomUUID } from 'node:crypto';
 import { computeStatus, defaultSchedule, localParts, isSystemApp, parseHM } from '@sundial/shared';
 import { hashPin, isValidPin } from '@sundial/shared/pin.js';
+import {
+  CODE_MINUTES, CODES_PER_DAY, formatCode, newUnlockSecret, unlockCode,
+} from '@sundial/shared/unlock-code.js';
 import { requireParent } from '../auth.js';
 import { many, one, query } from '../db.js';
 import {
@@ -26,6 +29,17 @@ function validTimeZone(tz) {
   } catch {
     return false;
   }
+}
+
+function codeDto(child, date, row) {
+  return {
+    seq: row.seq,
+    minutes: row.minutes,
+    code: formatCode(unlockCode(child.unlock_secret, date, row.seq, row.minutes)),
+    createdAt: new Date(row.created_at).getTime(),
+    usedAt: row.used_at ? new Date(row.used_at).getTime() : null,
+    usedDevice: row.used_device || null,
+  };
 }
 
 async function ownChild(req, id = req.params.id) {
@@ -266,6 +280,37 @@ export function parentRoutes(router) {
     invalidateChild(child.id);
     const recentMinutes = await rememberAmount(req.parentId, minutes);
     res.json({ ...(await childSummary(child)), recentMinutes });
+  }));
+
+  router.get('/children/:id/codes', wrap(async (req, res) => {
+    const child = await ownChild(req);
+    const date = localParts(new Date(), child.timezone).date;
+    const rows = await many(`select c.seq, c.minutes, c.created_at, c.used_at, d.name as used_device from unlock_codes c
+       left join devices d on d.id = c.used_device where c.child_id = $1 and c.date = $2 order by c.seq`, [child.id, date]);
+    res.json({ date, codes: rows.map((r) => codeDto(child, date, r)) });
+  }));
+
+  router.post('/children/:id/codes', wrap(async (req, res) => {
+    const child = await ownChild(req);
+    const minutes = Number(req.body?.minutes);
+    if (!CODE_MINUTES.includes(minutes)) throw new HttpError(400, 'Choose one of the listed amounts.');
+    let secret = child.unlock_secret;
+    if (!secret) {
+      await query('update children set unlock_secret = $1 where id = $2 and unlock_secret is null', [newUnlockSecret(), child.id]);
+      secret = (await one('select unlock_secret from children where id = $1', [child.id])).unlock_secret;
+      invalidateChild(child.id);
+    }
+    const date = localParts(new Date(), child.timezone).date;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const { next } = await one('select coalesce(max(seq) + 1, 0)::int as next from unlock_codes where child_id = $1 and date = $2', [child.id, date]);
+      if (next >= CODES_PER_DAY) throw new HttpError(429, `You've made ${CODES_PER_DAY} codes for ${child.name} today. Try again tomorrow.`);
+      const row = await one(
+        'insert into unlock_codes (child_id, date, seq, minutes) values ($1, $2, $3, $4) on conflict do nothing returning seq, minutes, created_at, used_at, used_device',
+        [child.id, date, next, minutes],
+      );
+      if (row) return res.json({ date, code: codeDto({ ...child, unlock_secret: secret }, date, row) });
+    }
+    throw new HttpError(409, 'Please try again.');
   }));
 
   router.get('/requests', wrap(async (req, res) => {

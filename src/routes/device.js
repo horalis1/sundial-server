@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { localParts } from '@sundial/shared';
+import { notifyCodeUsed, notifyRequest } from './push.js';
 import { hashToken, newDeviceToken } from '../auth.js';
 import { one, query } from '../db.js';
 import {
@@ -51,6 +52,23 @@ export function deviceRoutes(router) {
     const date = DATE_RE.test(b.date) ? b.date : localParts(new Date(), bundle.child.timezone).date;
     if (b.usageDelta) await addUsage(d.child_id, date, b.usageDelta);
 
+    const usedNow = [];
+    const reportedCodes = [];
+    for (const use of Array.isArray(b.codeUses) ? b.codeUses.slice(0, 20) : []) {
+      if (!DATE_RE.test(use?.date) || !Number.isInteger(use?.seq)) continue;
+      const at = Number.isFinite(use.at) ? new Date(use.at) : new Date();
+      const row = await one(
+        'update unlock_codes set used_at = $1, used_device = $2 where child_id = $3 and date = $4 and seq = $5 and used_at is null returning minutes',
+        [at, d.id, d.child_id, use.date, use.seq],
+      );
+      if (row) usedNow.push(row.minutes);
+      reportedCodes.push(`${use.date}:${use.seq}`);
+    }
+    if (usedNow.length) {
+      invalidateChild(d.child_id);
+      for (const minutes of usedNow) notifyCodeUsed(d.child_id, minutes, d.name).catch(() => {});
+    }
+
     if (Array.isArray(b.newApps)) {
       let added = false;
       for (const a of b.newApps.slice(0, 50)) {
@@ -93,6 +111,8 @@ export function deviceRoutes(router) {
       requests: bundle.requests.filter((r) => r.deviceId === d.id).slice(0, 20),
       pinHash: bundle.pinHash,
       seenApps: [...bundle.seenApps],
+      unlockSecret: bundle.unlockSecret,
+      usedCodes: [...new Set([...bundle.usedCodes, ...reportedCodes])],
     });
   }));
 
@@ -127,7 +147,9 @@ export function deviceRoutes(router) {
     }
     invalidateChild(d.child_id);
     const bundle = await getBundle(d.child_id);
-    res.json({ request: bundle.requests.find((r) => r.id === id) || null });
+    const request = bundle.requests.find((r) => r.id === id) || null;
+    if (request) notifyRequest(d.child_id, request).catch(() => {});
+    res.json({ request });
   }));
 
   router.get('/device/ping', (req, res) => res.json({ ok: true, serverNow: Date.now() }));
