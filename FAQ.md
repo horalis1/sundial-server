@@ -9,6 +9,25 @@ Render's free plan puts the service to sleep after about 15 minutes with no traf
 ### Can I give an amount of time that isn't in the list?
 Yes. In **Add time** and on the **Requests** page, choose **Custom** and enter hours and minutes, up to 12 hours at a time. The last 3 different amounts you've given are shown as quick picks next time. When approving a request, the amount the child asked for is marked *asked*.
 
+### How do I get notifications on my phone?
+On your phone, open the website, then **Settings → Notifications → Turn on for this device**. When your kids ask for more time, you get a notification with **Approve** and **Decline** buttons, which use the amount they asked for. Tap the notification itself to open Requests and choose a different amount. You also get a notification when an unlock code is used.
+
+- **Android:** works in Chrome, Edge, Firefox and Samsung Internet.
+- **iPhone and iPad (iOS 16.4 or newer):** first tap **Share → Add to Home Screen** in Safari, open Sundial from the new icon, and turn notifications on there. Approve and Decline buttons don't appear on iPhone, so tap the notification to answer.
+- **Computers:** works in Chrome, Edge, Firefox and Safari while the browser is running.
+
+Turn it on separately on each phone or computer. The list under **Settings → Notifications** shows every device that gets them.
+
+### What's an unlock code?
+A one-time code you can give your child when you're not at the website, for example over the phone. On their page, click **Unlock code**, pick an amount, and read them the 8-digit code. They type it on the lock screen with **I have a code**.
+
+- It works **once**, on any of that child's PCs, and only **until midnight**.
+- It works even when their PC is offline, because each PC can check codes by itself.
+- Wrong codes are limited: after 5 wrong tries, the PC waits 5 minutes, and the wait doubles each time, up to an hour.
+- The list in the dialog shows which codes were used, when, and on which PC.
+
+Unlike the parent PIN, your child never learns anything they could use again.
+
 ### Can more than one parent use the same family?
 Not yet. Each account has its own children. Share one sign-in between parents for now.
 

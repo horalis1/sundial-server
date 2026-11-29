@@ -69,6 +69,7 @@ All settings are environment variables.
 | `PORT` | `3000` | Port to listen on. Render sets this automatically. |
 | `DB_WRITE_INTERVAL_MS` | `600000` (10 min) | How often buffered screen time is written to the database. |
 | `PGLITE_DIR` | `.data/pglite` | Folder for the embedded database. `memory://` keeps it in memory only. |
+| `PUSH_SUBJECT` | the sundial-server GitHub page | Contact address sent to browser push services with each notification, as `https://…` or `mailto:…`. The keys for push notifications are generated once and saved in the database. |
 
 ## Updating
 
