@@ -64,7 +64,7 @@ function statusBlock(info, here) {
 }
 
 export async function renderNotifications(el) {
-  const [info, subscription] = await Promise.all([api('/push'), existingSubscription()]);
+  const [info, subscription, me] = await Promise.all([api('/push'), existingSubscription(), api('/me')]);
   const here = subscription && info.devices.some((d) => d.endpoint === subscription.endpoint) ? subscription : null;
   const rerender = () => renderNotifications(el).catch((err) => toast(err.message, { error: true }));
 
@@ -82,7 +82,22 @@ export async function renderNotifications(el) {
             <span class="muted small"> · added ${esc(timeAgo(d.createdAt))}</span></span>
           <button class="link-btn quiet" data-remove="${esc(d.endpoint)}">Remove</button></div>`).join('')
         : '<p class="muted">None yet.</p>'}
+    </div>
+    <div class="setting">
+      <h3>Weekly report</h3>
+      <p class="muted">On Sunday evening, get a summary of each child’s week on the devices above. You can always see it under <a href="#/report">Reports</a>.</p>
+      <label class="toggle"><input type="checkbox" id="weekly" ${me.weeklyReport ? 'checked' : ''}><span class="track"></span><span>Send me the weekly report</span></label>
     </div>`;
+
+  el.querySelector('#weekly').addEventListener('change', async (e) => {
+    try {
+      await api('/settings/report', { method: 'PUT', body: { weekly: e.target.checked } });
+      toast(e.target.checked ? 'You’ll get the weekly report on Sunday evenings' : 'Weekly report notifications are off');
+    } catch (err) {
+      e.target.checked = !e.target.checked;
+      toast(err.message, { error: true });
+    }
+  });
 
   el.querySelector('#push-on')?.addEventListener('click', async (e) => {
     e.target.disabled = true;

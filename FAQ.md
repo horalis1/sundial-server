@@ -18,6 +18,19 @@ On your phone, open the website, then **Settings → Notifications → Turn on f
 
 Turn it on separately on each phone or computer. The list under **Settings → Notifications** shows every device that gets them.
 
+### Is there a weekly report?
+Yes, under **Reports** in the top bar. For each child it shows the week from Monday to Sunday:
+- total screen time, the daily average, and the change from the week before
+- a chart of each day with the daily limit marked
+- how many days they reached their limit
+- how often they asked for more time, and how many requests you approved
+- the extra time you gave, and the unlock codes they used
+- their most-used apps
+
+Use **Previous week** to look back. On Sunday at 7 PM (in your first child's time zone), devices with notifications turned on get a short summary like *"Ava 12 hr 4 min (8% less)"*. Turn it off under **Settings → Notifications → Weekly report**.
+
+On Render's free plan the server sleeps when nobody is using it, so the Sunday notification is sent when the server next wakes up, at the latest by Monday noon. Limits are compared with the current schedule, so changing a schedule also changes how past weeks show.
+
 ### What's an unlock code?
 A one-time code you can give your child when you're not at the website, for example over the phone. On their page, click **Unlock code**, pick an amount, and read them the 8-digit code. They type it on the lock screen with **I have a code**.
 

@@ -4,6 +4,7 @@ import { renderChild } from './views/child.js';
 import { renderRequests } from './views/requests.js';
 import { renderDevices } from './views/devices.js';
 import { renderSettings } from './views/settings.js';
+import { renderReport } from './views/report.js';
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
@@ -164,6 +165,7 @@ function shell(active) {
           ${link('#/', 'family', 'Home')}
           ${kids}
           ${link('#/requests', 'requests', 'Requests', badge)}
+          ${link('#/report', 'report', 'Reports')}
           ${link('#/devices', 'devices', 'Devices')}
           ${link('#/settings', 'settings', 'Settings')}
         </nav>
@@ -215,6 +217,10 @@ async function route() {
   } else if (parts[0] === 'requests') {
     active = 'requests';
     view = renderRequests;
+  } else if (parts[0] === 'report') {
+    active = 'report';
+    view = renderReport;
+    args = [parts[1] || ''];
   } else if (parts[0] === 'devices') {
     active = 'devices';
     view = renderDevices;

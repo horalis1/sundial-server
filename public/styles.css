@@ -234,6 +234,23 @@ label.field input, label.field select { font-weight: 400; }
 .kid .most-used { margin-top: 20px; color: var(--text-2); }
 .kid .most-used b { color: var(--text); font-weight: 400; }
 
+.report-kid { padding: 8px 0 40px; border-bottom: 1px solid var(--rule); margin-bottom: 36px; }
+.report-kid:last-child { border-bottom: 0; }
+.report-kid .kid-head { margin-bottom: 18px; }
+.report-kid .change { margin-top: 6px; font-size: 14px; color: var(--text-2); }
+.report-kid .change.up { color: var(--warning); }
+.report-kid .change.down { color: var(--success); }
+.report-chart { margin: 28px 0 8px; max-width: 720px; }
+.report-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 24px; margin: 28px 0; }
+.stat { display: flex; flex-direction: column; gap: 4px; }
+.stat span { font-size: 13px; }
+.stat b { font-weight: 600; font-size: 15px; }
+.report-sub { margin-bottom: 8px; }
+.top-app { display: grid; grid-template-columns: minmax(120px, 220px) 1fr auto; gap: 16px; align-items: center; padding: 8px 0; max-width: 720px; }
+.top-app .app-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.app-bar { height: 8px; border-radius: 4px; background: var(--track); overflow: hidden; }
+.app-bar i { display: block; height: 100%; border-radius: 4px; background: var(--accent); }
+.week .day.future .col { visibility: hidden; }
 .sched-table { width: 100%; border-collapse: collapse; }
 .sched-table th { text-align: left; font-weight: 400; color: var(--text-3); font-size: 13px; padding: 0 12px 10px 0; border-bottom: 1px solid var(--rule); }
 .sched-table td { padding: 12px 12px 12px 0; border-bottom: 1px solid var(--rule); }
@@ -395,6 +412,9 @@ ol.steps code { background: var(--subtle); padding: 1px 6px; border-radius: 4px;
   .hero .side { text-align: left; }
   .hero .actions .btn { flex: 1; }
   .today-grid { grid-template-columns: 1fr; }
+  .report-stats { grid-template-columns: 1fr 1fr; gap: 18px; }
+  .top-app { grid-template-columns: 1fr auto; }
+  .top-app .app-bar { grid-column: 1 / -1; grid-row: 2; }
   .left-today { text-align: left; padding: 0; }
   .head-actions { width: 100%; }
   .head-actions .btn { flex: 1; }

@@ -55,16 +55,15 @@ export function hoursMinutes(sec) {
   return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
 }
 
-export function weekChart(history, { showLimits = false } = {}) {
+export function weekChart(history, { showLimits = false, today = history[history.length - 1]?.date } = {}) {
   const highest = Math.max(60, ...history.map((d) => d.usedSec / 60), ...(showLimits ? history.map((d) => d.limitMin || 0) : []));
   const px = (minutes) => Math.round((minutes / highest) * CHART_HEIGHT);
-  const last = history.length - 1;
-  const days = history.map((d, i) => `<div class="day ${i === last ? 'today' : ''}">
+  const days = history.map((d) => `<div class="day ${d.date === today ? 'today' : ''} ${d.future ? 'future' : ''}">
       ${showLimits && d.limitMin != null ? `<span class="limit" style="bottom:${px(d.limitMin)}px" title="Daily limit ${formatDuration(d.limitMin)}"></span>` : ''}
-      <span class="val">${hoursMinutes(d.usedSec)}</span>
+      <span class="val">${d.future ? '' : hoursMinutes(d.usedSec)}</span>
       <span class="col" style="height:${px(d.usedSec / 60)}px"></span>
     </div>`).join('');
-  const labels = history.map((d, i) => `<span class="${i === last ? 'today' : ''}">${i === last ? 'Today' : WEEKDAY_SHORT[d.weekday]}</span>`).join('');
+  const labels = history.map((d) => `<span class="${d.date === today ? 'today' : ''}">${d.date === today ? 'Today' : WEEKDAY_SHORT[d.weekday]}</span>`).join('');
   return `<div class="week">${days}</div><div class="week-labels">${labels}</div>
     ${showLimits && history.some((d) => d.limitMin != null) ? '<div class="legend"><i></i> Daily limit</div>' : ''}`;
 }

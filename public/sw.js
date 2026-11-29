@@ -58,5 +58,6 @@ self.addEventListener('notificationclick', (event) => {
     event.waitUntil(answer(data, event.action));
     return;
   }
-  event.waitUntil(openSite(data.type === 'request' ? '/#/requests' : '/#/'));
+  const path = data.type === 'request' ? '/#/requests' : data.type === 'report' ? `/#/report/${data.week || ''}` : '/#/';
+  event.waitUntil(openSite(path));
 });
