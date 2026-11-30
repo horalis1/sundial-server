@@ -251,6 +251,44 @@ label.field input, label.field select { font-weight: 400; }
 .app-bar { height: 8px; border-radius: 4px; background: var(--track); overflow: hidden; }
 .app-bar i { display: block; height: 100%; border-radius: 4px; background: var(--accent); }
 .week .day.future .col { visibility: hidden; }
+.sched-head { flex-wrap: wrap; }
+.view-seg { display: inline-grid; grid-auto-flow: column; }
+.view-seg button { height: 32px; padding: 0 14px; border: 1px solid var(--rule-strong); background: var(--surface); color: var(--text); font: inherit; font-size: 13px; cursor: pointer; }
+.view-seg button:first-child { border-radius: 6px 0 0 6px; }
+.view-seg button:last-child { border-radius: 0 6px 6px 0; border-left: 0; }
+.view-seg button.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.cal-toolbar { padding: 14px 24px 0; }
+.field-inline { display: inline-flex; align-items: center; gap: 10px; color: var(--text-2); }
+.cal-app-head { display: flex; align-items: center; gap: 16px; padding: 12px 24px 0; flex-wrap: wrap; }
+.cal-app-head span { flex: 1; min-width: 240px; color: var(--text-2); }
+.cal-empty { padding: 40px 24px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 16px; color: var(--text-2); }
+.cal { padding: 16px 24px 20px; user-select: none; }
+.cal-head, .cal-grid { display: grid; grid-template-columns: 52px repeat(7, 1fr); }
+.cal-head { position: sticky; top: 64px; z-index: 2; background: var(--surface); padding-bottom: 8px; }
+.cal-day { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 13px; color: var(--text-2); }
+.cal-day b { font-weight: 600; color: var(--text); }
+.cal-day.today b { color: var(--accent-text); }
+.cal-day select.compact { height: 28px; font-size: 12px; padding: 0 4px; max-width: 100%; }
+.cal-grid { height: calc(var(--hour) * 24); border-top: 1px solid var(--rule); }
+.cal-gutter { position: relative; }
+.cal-gutter span { position: absolute; right: 8px; transform: translateY(-50%); font-size: 11px; color: var(--text-3); white-space: nowrap; }
+.cal-col { position: relative; border-left: 1px solid var(--rule); cursor: crosshair; touch-action: pan-y;
+  background: repeating-linear-gradient(to bottom, transparent 0, transparent calc(var(--hour) - 1px), var(--rule) calc(var(--hour) - 1px), var(--rule) var(--hour)); }
+.cal-col:last-child { border-right: 1px solid var(--rule); }
+.cal-col.off { cursor: not-allowed; background-color: var(--track); }
+.cal-block { position: absolute; left: 3px; right: 3px; border-radius: 6px; background: var(--accent); color: var(--on-accent); cursor: grab; touch-action: none;
+  display: flex; align-items: flex-start; justify-content: center; overflow: hidden; box-shadow: 0 1px 2px rgba(0, 0, 0, .15); }
+.cal-block:active { cursor: grabbing; }
+.cal-block.ghost { opacity: .7; pointer-events: none; }
+.cal-label { font-size: 11px; font-weight: 600; padding: 4px 4px 0; text-align: center; line-height: 13px; pointer-events: none; }
+.cal-handle { position: absolute; left: 0; right: 0; height: 8px; cursor: ns-resize; }
+.cal-handle.top { top: 0; }
+.cal-handle.bottom { bottom: 0; }
+.cal-handle::after { content: ""; position: absolute; left: 50%; width: 18px; height: 3px; margin-left: -9px; border-radius: 2px; background: rgba(255, 255, 255, .7); opacity: 0; }
+.cal-handle.top::after { top: 2px; }
+.cal-handle.bottom::after { bottom: 2px; }
+.cal-block:hover .cal-handle::after { opacity: 1; }
+.cal-note { margin-top: 12px; }
 .sched-table { width: 100%; border-collapse: collapse; }
 .sched-table th { text-align: left; font-weight: 400; color: var(--text-3); font-size: 13px; padding: 0 12px 10px 0; border-bottom: 1px solid var(--rule); }
 .sched-table td { padding: 12px 12px 12px 0; border-bottom: 1px solid var(--rule); }
@@ -425,6 +463,11 @@ ol.steps code { background: var(--subtle); padding: 1px 6px; border-radius: 4px;
   .hero .side { text-align: left; }
   .hero .actions .btn { flex: 1; }
   .today-grid { grid-template-columns: 1fr; }
+  .cal { padding: 12px 8px 16px; }
+  .cal-head, .cal-grid { grid-template-columns: 36px repeat(7, 1fr); }
+  .cal-gutter span { font-size: 9px; right: 4px; }
+  .cal-label { display: none; }
+  .cal-day select.compact { font-size: 10px; height: 24px; }
   .report-stats { grid-template-columns: 1fr 1fr; gap: 18px; }
   .top-app { grid-template-columns: 1fr auto; }
   .top-app .app-bar { grid-column: 1 / -1; grid-row: 2; }

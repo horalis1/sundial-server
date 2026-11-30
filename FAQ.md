@@ -18,6 +18,20 @@ On your phone, open the website, then **Settings → Notifications → Turn on f
 
 Turn it on separately on each phone or computer. The list under **Settings → Notifications** shows every device that gets them.
 
+### How do I set when screen time or an app is allowed?
+Open a child's page, then **Screen time → Edit schedule**. The **Calendar** view shows the week from Monday to Sunday, from midnight to midnight:
+- **Blue blocks** are allowed times. Everything else is off limits.
+- **Add a block:** drag down on a day. A plain click adds a one-hour block.
+- **Move it:** drag the block.
+- **Change its start or end:** drag its top or bottom edge.
+- **Type exact times or delete it:** click the block.
+
+The **Editing** menu switches between **Screen time** and any app. For an app, choose **Only allow it at certain times** to give it its own blocks. For example, Minecraft only 4–6 PM on school days. Outside its blocks the app closes, even if the child still has screen time left. Giving extra time for that app overrides its hours for the day.
+
+**Same every day** copies changes to all seven days. **List** shows the older day-by-day view with the scroll-wheel time picker. Nothing changes until you click **Save**.
+
+App hours need Sundial 0.2.4 or newer on the child's PC.
+
 ### Is there a weekly report?
 Yes, under **Reports** in the top bar. For each child it shows the week from Monday to Sunday:
 - total screen time, the daily average, and the change from the week before

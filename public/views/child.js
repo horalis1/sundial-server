@@ -9,6 +9,9 @@ import { deviceList, pairDialog } from './devices.js';
 import { amountPickerHtml, bindAmountPicker, rememberRecentAmounts } from './amount-picker.js';
 import { unlockCodeDialog } from './unlock-codes.js';
 import { pickTime, timeLabel } from './time-wheel.js';
+import {
+  DAY_ORDER, bindCalendar, calendarHtml, toHM,
+} from './calendar.js';
 
 const TABS = [
   ['screen', 'Screen time'],
@@ -60,7 +63,6 @@ export async function renderChild(main, id, tab) {
   return renderScreenTime(section, child);
 }
 
-const DAY_ORDER = [1, 2, 3, 4, 5, 6, 0];
 
 function rangesText(day) {
   if (day.limit === 0) return 'No screen time';
@@ -126,13 +128,13 @@ function addTimeDialog(child, appKey = null, appName = null) {
   });
 }
 
-function limitSelect(value) {
+function limitSelect(value, cls = '') {
   const opts = [['', 'No limit'], ['0', 'No time']];
   const values = new Set(MINUTE_CHOICES);
   if (value != null && value !== 0) values.add(value);
   [...values].sort((a, b) => a - b).forEach((m) => opts.push([String(m), minutesLabel(m)]));
   const cur = value == null ? '' : String(value);
-  return `<select class="limit">${opts.map(([v, l]) => `<option value="${v}" ${v === cur ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
+  return `<select class="limit ${cls}">${opts.map(([v, l]) => `<option value="${v}" ${v === cur ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
 }
 
 function timeline(ranges, nowMin = null) {
@@ -146,12 +148,24 @@ function timeline(ranges, nowMin = null) {
     <div class="ticks"><span>12 AM</span><span>6 AM</span><span>12 PM</span><span>6 PM</span><span>12 AM</span></div>`;
 }
 
-function renderSchedule(section, child) {
+const VIEW_KEY = 'sundial-schedule-view';
+const clone = (v) => JSON.parse(JSON.stringify(v));
+
+async function renderSchedule(section, child) {
+  section.innerHTML = '<div class="spinner"></div>';
+  const { apps } = await api(`/children/${child.id}/apps`);
   const original = JSON.stringify(child.schedule);
   let sched = JSON.parse(original);
   const allSame = sched.every((d) => JSON.stringify(d) === JSON.stringify(sched[0]));
   let same = allSame;
+  let view = localStorage.getItem(VIEW_KEY) === 'list' ? 'list' : 'calendar';
+  let layer = 'screen';
   const today = localParts(new Date(), child.timezone);
+  const appList = [...apps].sort((a, b) => a.name.localeCompare(b.name));
+  const appOriginal = new Map(appList.map((a) => [a.key, JSON.stringify(a.rule?.hours ?? null)]));
+  const appHours = new Map(appList.map((a) => [a.key, a.rule?.hours ? clone(a.rule.hours) : null]));
+  const changedApps = () => appList.filter((a) => JSON.stringify(appHours.get(a.key)) !== appOriginal.get(a.key));
+  const isDirty = () => JSON.stringify(sched) !== original || changedApps().length > 0;
 
   const dayRow = (d, label, isToday) => {
     const day = sched[d];
@@ -172,48 +186,112 @@ function renderSchedule(section, child) {
     </div>`;
   };
 
+  const layerApp = () => appList.find((a) => a.key === layer);
+
+  const calendarBody = () => {
+    if (layer === 'screen') {
+      const offDays = new Set(DAY_ORDER.filter((d) => sched[d].limit === 0));
+      return calendarHtml({
+        days: sched.map((d) => d.ranges),
+        todayWeekday: today.weekday,
+        disabledDays: offDays,
+        header: (d) => limitSelect(sched[d].limit, 'compact'),
+        note: `Blue blocks are when ${esc(child.name)} can use their devices; everything else is off limits. Drag on a day to add a block, drag a block to move it, drag its top or bottom edge to change it, or click it to type exact times.${same ? ' Changes apply to every day while "Same every day" is on.' : ''}`,
+      });
+    }
+    const app = layerApp();
+    const hours = appHours.get(layer);
+    if (!hours) {
+      return `<div class="cal-empty"><p><b>${esc(app.name)}</b> can be used any time ${esc(child.name)} has screen time.</p>
+        <button class="btn primary" id="app-hours-on" type="button">Only allow it at certain times</button></div>`;
+    }
+    return `<p class="cal-app-head"><span>Blue blocks are when <b>${esc(app.name)}</b> is allowed. Outside them it closes, even if screen time is left.</span>
+        <button class="link-btn quiet" id="app-hours-off" type="button">Allow it any time</button></p>
+      ${calendarHtml({ days: hours, todayWeekday: today.weekday, note: same ? 'Changes apply to every day while "Same every day" is on.' : '' })}`;
+  };
+
   const draw = () => {
     const rows = same
       ? dayRow(today.weekday, 'Every day', false)
-      : [1, 2, 3, 4, 5, 6, 0].map((d) => dayRow(d, WEEKDAYS[d], d === today.weekday)).join('');
-    const dirty = JSON.stringify(sched) !== original;
+      : DAY_ORDER.map((d) => dayRow(d, WEEKDAYS[d], d === today.weekday)).join('');
+    const appOptions = appList.map((a) => `<option value="${esc(a.key)}" ${layer === a.key ? 'selected' : ''}>${esc(a.name)}${appHours.get(a.key) ? ' (set hours)' : ''}</option>`).join('');
     section.innerHTML = `
       <p style="margin-bottom:16px"><button class="link-btn" id="back">← Back to screen time</button></p>
       <div class="card">
-        <div class="card-head"><div class="grow"><h3>Edit schedule</h3>
-          <p class="muted small">Choose how much time ${esc(child.name)} gets each day and when they can use their devices. Time is shared across all their devices.</p></div>
+        <div class="card-head sched-head"><div class="grow"><h3>Edit schedule</h3>
+          <p class="muted small">Choose how much time ${esc(child.name)} gets each day, and when they and their apps can be used. Time is shared across all their devices.</p></div>
+          <div class="seg view-seg"><button type="button" data-view="calendar" class="${view === 'calendar' ? 'on' : ''}">Calendar</button><button type="button" data-view="list" class="${view === 'list' ? 'on' : ''}">List</button></div>
           <label class="toggle"><input type="checkbox" id="same" ${same ? 'checked' : ''}><span class="track"></span><span>Same every day</span></label>
         </div>
-        ${rows}
+        ${view === 'calendar' ? `<div class="cal-toolbar"><label class="field-inline">Editing <select id="layer"><option value="screen">Screen time</option>${appList.length ? `<optgroup label="Apps and games">${appOptions}</optgroup>` : ''}</select></label></div>${calendarBody()}` : rows}
       </div>
-      ${dirty ? `<div class="savebar"><span>You have unsaved changes</span><button class="btn" id="discard">Discard</button><button class="btn primary" id="save">Save</button></div>` : ''}`;
+      ${isDirty() ? `<div class="savebar"><span>You have unsaved changes</span><button class="btn" id="discard">Discard</button><button class="btn primary" id="save">Save</button></div>` : ''}`;
     bind();
   };
 
   const apply = (d, fn) => {
-    if (same) sched = sched.map(() => fn(JSON.parse(JSON.stringify(sched[d]))));
+    if (same) sched = sched.map(() => fn(clone(sched[d])));
     else sched[d] = fn(sched[d]);
+    draw();
+  };
+
+  const applyApp = (d, ranges) => {
+    const hours = appHours.get(layer);
+    appHours.set(layer, same ? hours.map(() => clone(ranges)) : hours.map((r, i) => (i === d ? ranges : r)));
     draw();
   };
 
   const bind = () => {
     section.querySelector('#back').addEventListener('click', () => {
-      if (JSON.stringify(sched) !== original && !confirm('Discard your changes to the schedule?')) return;
+      if (isDirty() && !confirm('Discard your changes to the schedule?')) return;
       renderScreenTime(section, child);
     });
+    section.querySelectorAll('[data-view]').forEach((b) => b.addEventListener('click', () => {
+      view = b.dataset.view;
+      localStorage.setItem(VIEW_KEY, view);
+      if (view === 'list') layer = 'screen';
+      draw();
+    }));
     section.querySelector('#same').addEventListener('change', (e) => {
       same = e.target.checked;
-      if (same) sched = sched.map(() => JSON.parse(JSON.stringify(sched[today.weekday])));
+      if (same) {
+        sched = sched.map(() => clone(sched[today.weekday]));
+        for (const [key, hours] of appHours) if (hours) appHours.set(key, hours.map(() => clone(hours[today.weekday])));
+      }
       draw();
     });
+    section.querySelector('#layer')?.addEventListener('change', (e) => {
+      layer = e.target.value;
+      draw();
+    });
+    section.querySelector('#app-hours-on')?.addEventListener('click', () => {
+      appHours.set(layer, sched.map((d) => (d.limit === 0 ? [] : clone(d.ranges))));
+      draw();
+    });
+    section.querySelector('#app-hours-off')?.addEventListener('click', () => {
+      appHours.set(layer, null);
+      draw();
+    });
+    const cal = section.querySelector('.cal');
+    if (cal && layer === 'screen') {
+      bindCalendar(cal, {
+        days: sched.map((d) => d.ranges),
+        disabledDays: new Set(DAY_ORDER.filter((d) => sched[d].limit === 0)),
+        onChange: (d, ranges) => apply(d, (day) => ({ ...day, ranges })),
+      });
+      cal.querySelectorAll('.cal-day .limit').forEach((select, idx) => select.addEventListener('change', (e) => {
+        apply(DAY_ORDER[idx], (day) => ({ ...day, limit: e.target.value === '' ? null : Number(e.target.value) }));
+      }));
+    } else if (cal) {
+      bindCalendar(cal, { days: appHours.get(layer), onChange: applyApp });
+    }
     section.querySelectorAll('.sched-row').forEach((row) => {
       const d = Number(row.dataset.d);
       row.querySelector('.limit').addEventListener('change', (e) => apply(d, (day) => ({ ...day, limit: e.target.value === '' ? null : Number(e.target.value) })));
       row.querySelector('.add-range').addEventListener('click', () => apply(d, (day) => {
         const last = day.ranges[day.ranges.length - 1];
         const start = last ? Math.min(parseHM(last[1]) + 60, 1380) : 7 * 60;
-        const fmt = (m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
-        return { ...day, ranges: [...day.ranges, [fmt(start), fmt(Math.min(start + 120, 1439))]] };
+        return { ...day, ranges: [...day.ranges, [toHM(start), toHM(Math.min(start + 120, 1439))]] };
       }));
       row.querySelectorAll('.range-chip').forEach((chip) => {
         const i = Number(chip.dataset.i);
@@ -221,8 +299,7 @@ function renderSchedule(section, child) {
         const update = () => apply(d, (day) => {
           const from = chip.querySelector('.from').dataset.value;
           const to = chip.querySelector('.to').dataset.value;
-          const ranges = day.ranges.map((r, j) => (j === i ? [from, to] : r));
-          return { ...day, ranges };
+          return { ...day, ranges: day.ranges.map((r, j) => (j === i ? [from, to] : r)) };
         });
         for (const [cls, title, isEnd] of [['.from', 'Allowed from', false], ['.to', 'Allowed until', true]]) {
           const button = chip.querySelector(cls);
@@ -238,6 +315,7 @@ function renderSchedule(section, child) {
     section.querySelector('#discard')?.addEventListener('click', () => {
       sched = JSON.parse(original);
       same = allSame;
+      for (const a of appList) appHours.set(a.key, JSON.parse(appOriginal.get(a.key)));
       draw();
     });
     section.querySelector('#save')?.addEventListener('click', async (e) => {
@@ -248,7 +326,10 @@ function renderSchedule(section, child) {
       }
       e.target.disabled = true;
       try {
-        await api(`/children/${child.id}/schedule`, { method: 'PUT', body: { days: sched } });
+        if (JSON.stringify(sched) !== original) await api(`/children/${child.id}/schedule`, { method: 'PUT', body: { days: sched } });
+        for (const a of changedApps()) {
+          await api(`/children/${child.id}/apps/${encodeURIComponent(a.key)}/hours`, { method: 'PUT', body: { hours: appHours.get(a.key), name: a.name } });
+        }
         toast('Schedule saved. It reaches their PC within a minute.');
         rerender();
       } catch (err) {
@@ -284,6 +365,7 @@ async function renderApps(section, child, token) {
     if (a.rule?.mode === 'blocked') pill = st && !st.blocked ? '<span class="pill info">Allowed today</span>' : `<span class="pill bad">${ic('block', 'sm')} Blocked</span>`;
     else if (a.rule?.mode === 'limit') pill = st?.blocked ? '<span class="pill bad">Out of time</span>' : `<span class="pill">${formatDuration((st?.remainingSec || 0) / 60)} left</span>`;
     else if (a.rule?.mode === 'always') pill = `<span class="pill ok">${ic('infinity', 'sm')} Always allowed</span>`;
+    if (a.rule?.hours) pill += st?.reason === 'hours' ? '<span class="pill warn">Not allowed right now</span>' : '<span class="pill">Set hours</span>';
     const pct = a.rule?.mode === 'limit' && a.rule.limit ? Math.min(100, (used / a.rule.limit) * 100) : 0;
     return `<div class="row" data-key="${esc(a.key)}" data-name="${esc(a.name)}">
       <div class="app-icon">${a.hasIcon ? `<img src="/api/children/${child.id}/apps/${encodeURIComponent(a.key)}/icon" alt="">` : ic('apps')}</div>
