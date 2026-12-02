@@ -94,3 +94,7 @@ Database tables are created and updated automatically when the server starts.
 - Device tokens and pairing codes are random, and tokens are stored only as SHA-256 hashes. Removing a device on the website revokes its token immediately.
 - Set `ALLOW_SIGNUP=false` once your family's account exists.
 - Run it over HTTPS (Render does this for you).
+
+## License
+
+Sundial is free software under the GNU Affero General Public License v3.0 or later. See [LICENSE](LICENSE). Copies and modified versions must keep the credit "Based on Sundial by horalis1". The details are in [NOTICE.md](NOTICE.md).
